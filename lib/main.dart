@@ -1318,6 +1318,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   final TextEditingController _titleController = TextEditingController(text: 'Official Executive Sign');
   String _selectedCategory = 'Official';
   String? _galleryImageName;
+  bool _showGridGuidelines = true;
 
   final List<Color> _palette = const [
     Color(0xFF4F46E5), // Indigo
@@ -1450,6 +1451,11 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
         elevation: 0.5,
         actions: [
           IconButton(
+            icon: Icon(_showGridGuidelines ? Icons.grid_on_rounded : Icons.grid_off_rounded, color: const Color(0xFF4F46E5)),
+            tooltip: 'Toggle Grid Guidelines',
+            onPressed: () => setState(() => _showGridGuidelines = !_showGridGuidelines),
+          ),
+          IconButton(
             icon: const Icon(Icons.undo_rounded, color: Colors.black87),
             tooltip: 'Undo',
             onPressed: _undoStroke,
@@ -1536,6 +1542,15 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
               ),
               child: Stack(
                 children: [
+                  if (_showGridGuidelines)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: CustomPaint(
+                          painter: SignatureGridPainter(),
+                        ),
+                      ),
+                    ),
                   if (_galleryImageName != null)
                     Center(
                       child: Column(
@@ -1919,6 +1934,26 @@ class DrawnStroke {
     required this.width,
     this.isLive = false,
   });
+}
+
+class SignatureGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.grey.withOpacity(0.18)
+      ..strokeWidth = 1.0;
+
+    const double step = 32.0;
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class FastSignaturePainter extends CustomPainter {
