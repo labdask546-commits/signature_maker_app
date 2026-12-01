@@ -1049,7 +1049,7 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
 
-                Container(
+                                Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -1089,6 +1089,56 @@ class HomeScreen extends StatelessWidget {
                         ),
                         onPressed: () => onSwitchTab(1),
                         child: const Text('Create Now →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF06B6D4), Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
+                            child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 28),
+                          ),
+                          const SizedBox(width: 12),
+                          const Text('Auto-Signature Generator ✍️', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text('Type your name and instantly generate stylish cursive signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      const SizedBox(height: 18),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF06B6D4),
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 3,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const AutoSignatureScreen()),
+                          );
+                        },
+                        child: const Text('Generate Auto-Sign →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       ),
                     ],
                   ),
@@ -1615,6 +1665,229 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   }
 
   Widget _colorButton(Color color) {
+    final isSelected = _selectedColor == color;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedColor = color),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: isSelected ? 42 : 36,
+        height: isSelected ? 42 : 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: isSelected ? Colors.black87 : Colors.transparent, width: 3),
+          boxShadow: isSelected ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 3))] : [],
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// AUTO-SIGNATURE GENERATOR SCREEN
+// ==========================================
+class AutoSignatureScreen extends StatefulWidget {
+  const AutoSignatureScreen({Key? key}) : super(key: key);
+
+  @override
+  State<AutoSignatureScreen> createState() => _AutoSignatureScreenState();
+}
+
+class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
+  late final TextEditingController _nameController;
+  Color _selectedColor = const Color(0xFF4F46E5);
+  int _selectedStyleIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final currentUserName = AuthStore.instance.currentUser?.name ?? 'My Name';
+    _nameController = TextEditingController(text: currentUserName);
+  }
+
+  final List<Color> _palette = const [
+    Color(0xFF4F46E5), // Indigo
+    Color(0xFF10B981), // Emerald
+    Color(0xFFEF4444), // Ruby Red
+    Color(0xFFF59E0B), // Amber
+    Color(0xFF8B5CF6), // Purple
+    Color(0xFF000000), // Black
+  ];
+
+  final List<String> _fontStyles = [
+    'Cursive Script',
+    'Elegant Bold',
+    'Classic Italic',
+    'Modern Slant',
+  ];
+
+  void _saveAutoSignature() {
+    final text = _nameController.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a name for the auto signature!')),
+      );
+      return;
+    }
+
+    SignatureStore.instance.addSignature(
+      text,
+      'Auto-Generated',
+      _selectedColor,
+      [],
+      galleryImageName: 'Auto_${_fontStyles[_selectedStyleIndex]}_$text.png',
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Auto-Signature generated and saved successfully! ✍️')),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PreviewScreen(
+          signature: SignatureStore.instance.signatures.first,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Auto-Signature Generator', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        iconTheme: const IconThemeData(color: Colors.black87),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Type your name & instantly generate stylish cursive signatures:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              decoration: InputDecoration(
+                labelText: 'Full Name / Initials',
+                filled: true,
+                fillColor: Colors.white,
+                prefixIcon: const Icon(Icons.text_format_rounded, color: Color(0xFF4F46E5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 20),
+            const Text('Select Signature Style:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 110,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _fontStyles.length,
+                itemBuilder: (context, index) {
+                  final isSelected = _selectedStyleIndex == index;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedStyleIndex = index),
+                    child: Container(
+                      width: 170,
+                      margin: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFEEF2FF) : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade300,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _nameController.text.isEmpty ? 'Signature' : _nameController.text,
+                            style: TextStyle(
+                              color: _selectedColor,
+                              fontSize: index == 1 ? 20 : 18,
+                              fontWeight: index == 1 ? FontWeight.w900 : FontWeight.w600,
+                              fontStyle: index % 2 == 0 ? FontStyle.italic : FontStyle.normal,
+                              letterSpacing: index == 3 ? 2.0 : 0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(_fontStyles[index], style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            Container(
+              width: double.infinity,
+              height: 180,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: Center(
+                child: Text(
+                  _nameController.text.isEmpty ? 'Your Signature Here' : _nameController.text,
+                  style: TextStyle(
+                    color: _selectedColor,
+                    fontSize: 34,
+                    fontWeight: _selectedStyleIndex == 1 ? FontWeight.w900 : FontWeight.bold,
+                    fontStyle: _selectedStyleIndex % 2 == 0 ? FontStyle.italic : FontStyle.normal,
+                    letterSpacing: _selectedStyleIndex == 3 ? 3.0 : 1.0,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            const Text('Ink Color:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: _palette.map((color) => _autoColorButton(color)).toList(),
+            ),
+            const SizedBox(height: 30),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4F46E5),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 4,
+                ),
+                onPressed: _saveAutoSignature,
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: const Text('Save Auto-Generated Signature', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _autoColorButton(Color color) {
     final isSelected = _selectedColor == color;
     return GestureDetector(
       onTap: () => setState(() => _selectedColor = color),
