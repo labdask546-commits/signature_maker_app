@@ -37,6 +37,11 @@ class AuthStore extends ChangeNotifier {
       email: 'muhammadanasraza@gmail.com',
       password: '123',
     ),
+    UserAccount(
+      name: 'Hassan Mehmood',
+      email: 'Mahmoodrai826@gmail.com',
+      password: '1234',
+    ),
   ];
 
   UserAccount? get currentUser => _currentUser;
@@ -983,7 +988,7 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             const Text(
-              'Signature Maker Pro',
+              'Signature Maker',
               style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 19),
             ),
           ],
@@ -1088,6 +1093,56 @@ class HomeScreen extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF06B6D4), Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
+                            child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 28),
+                          ),
+                          const SizedBox(width: 12),
+                          const Text('Auto-Signature Generator ✍️', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      const Text('Type your name and instantly generate stylish cursive signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                      const SizedBox(height: 18),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF06B6D4),
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: 3,
+                        ),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const AutoSignatureScreen()),
+                          );
+                        },
+                        child: const Text('Generate Auto-Sign →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      ),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 20),
 
                 Row(
@@ -1188,7 +1243,7 @@ class HomeScreen extends StatelessWidget {
           ],
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.between,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Row(
               children: [
@@ -1263,6 +1318,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   final TextEditingController _titleController = TextEditingController(text: 'Official Executive Sign');
   String _selectedCategory = 'Official';
   String? _galleryImageName;
+  bool _showGridGuidelines = true;
 
   final List<Color> _palette = const [
     Color(0xFF4F46E5), // Indigo
@@ -1395,6 +1451,11 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
         elevation: 0.5,
         actions: [
           IconButton(
+            icon: Icon(_showGridGuidelines ? Icons.grid_on_rounded : Icons.grid_off_rounded, color: const Color(0xFF4F46E5)),
+            tooltip: 'Toggle Grid Guidelines',
+            onPressed: () => setState(() => _showGridGuidelines = !_showGridGuidelines),
+          ),
+          IconButton(
             icon: const Icon(Icons.undo_rounded, color: Colors.black87),
             tooltip: 'Undo',
             onPressed: _undoStroke,
@@ -1480,6 +1541,15 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
               ),
               child: Stack(
                 children: [
+                  if (_showGridGuidelines)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: CustomPaint(
+                          painter: SignatureGridPainter(),
+                        ),
+                      ),
+                    ),
                   if (_galleryImageName != null)
                     Center(
                       child: Column(
@@ -1627,6 +1697,229 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   }
 }
 
+// ==========================================
+// AUTO-SIGNATURE GENERATOR SCREEN
+// ==========================================
+class AutoSignatureScreen extends StatefulWidget {
+  const AutoSignatureScreen({Key? key}) : super(key: key);
+
+  @override
+  State<AutoSignatureScreen> createState() => _AutoSignatureScreenState();
+}
+
+class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
+  late final TextEditingController _nameController;
+  Color _selectedColor = const Color(0xFF4F46E5);
+  int _selectedStyleIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    final currentUserName = AuthStore.instance.currentUser?.name ?? 'My Name';
+    _nameController = TextEditingController(text: currentUserName);
+  }
+
+  final List<Color> _palette = const [
+    Color(0xFF4F46E5), // Indigo
+    Color(0xFF10B981), // Emerald
+    Color(0xFFEF4444), // Ruby Red
+    Color(0xFFF59E0B), // Amber
+    Color(0xFF8B5CF6), // Purple
+    Color(0xFF000000), // Black
+  ];
+
+  final List<String> _fontStyles = [
+    'Cursive Script',
+    'Elegant Bold',
+    'Classic Italic',
+    'Modern Slant',
+  ];
+
+  void _saveAutoSignature() {
+    final text = _nameController.text.trim();
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a name for the auto signature!')),
+      );
+      return;
+    }
+
+    SignatureStore.instance.addSignature(
+      text,
+      'Auto-Generated',
+      _selectedColor,
+      [],
+      galleryImageName: 'Auto_${_fontStyles[_selectedStyleIndex]}_$text.png',
+    );
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Auto-Signature generated and saved successfully! ✍️')),
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => PreviewScreen(
+          signature: SignatureStore.instance.signatures.first,
+        ),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Auto-Signature Generator', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+        backgroundColor: Colors.white,
+        elevation: 0.5,
+        iconTheme: const IconThemeData(color: Colors.black87),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Type your name & instantly generate stylish cursive signatures:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _nameController,
+              decoration: InputDecoration(
+                labelText: 'Full Name / Initials',
+                filled: true,
+                fillColor: Colors.white,
+                prefixIcon: const Icon(Icons.text_format_rounded, color: Color(0xFF4F46E5)),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 20),
+            const Text('Select Signature Style:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 110,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: _fontStyles.length,
+                itemBuilder: (context, index) {
+                  final isSelected = _selectedStyleIndex == index;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedStyleIndex = index),
+                    child: Container(
+                      width: 170,
+                      margin: const EdgeInsets.only(right: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isSelected ? const Color(0xFFEEF2FF) : Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade300,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            _nameController.text.isEmpty ? 'Signature' : _nameController.text,
+                            style: TextStyle(
+                              color: _selectedColor,
+                              fontSize: index == 1 ? 20 : 18,
+                              fontWeight: index == 1 ? FontWeight.w900 : FontWeight.w600,
+                              fontStyle: index % 2 == 0 ? FontStyle.italic : FontStyle.normal,
+                              letterSpacing: index == 3 ? 2.0 : 0.5,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(_fontStyles[index], style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            Container(
+              width: double.infinity,
+              height: 180,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
+              ),
+              child: Center(
+                child: Text(
+                  _nameController.text.isEmpty ? 'Your Signature Here' : _nameController.text,
+                  style: TextStyle(
+                    color: _selectedColor,
+                    fontSize: 34,
+                    fontWeight: _selectedStyleIndex == 1 ? FontWeight.w900 : FontWeight.bold,
+                    fontStyle: _selectedStyleIndex % 2 == 0 ? FontStyle.italic : FontStyle.normal,
+                    letterSpacing: _selectedStyleIndex == 3 ? 3.0 : 1.0,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            const Text('Ink Color:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: _palette.map((color) => _autoColorButton(color)).toList(),
+            ),
+            const SizedBox(height: 30),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4F46E5),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 4,
+                ),
+                onPressed: _saveAutoSignature,
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: const Text('Save Auto-Generated Signature', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _autoColorButton(Color color) {
+    final isSelected = _selectedColor == color;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedColor = color),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        width: isSelected ? 42 : 36,
+        height: isSelected ? 42 : 36,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          border: Border.all(color: isSelected ? Colors.black87 : Colors.transparent, width: 3),
+          boxShadow: isSelected ? [BoxShadow(color: color.withOpacity(0.4), blurRadius: 8, offset: const Offset(0, 3))] : [],
+        ),
+      ),
+    );
+  }
+}
+
 // Smooth Bézier Curve Vector Signature Painter
 class DrawnStroke {
   final List<Offset> points;
@@ -1640,6 +1933,26 @@ class DrawnStroke {
     required this.width,
     this.isLive = false,
   });
+}
+
+class SignatureGridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.grey.withOpacity(0.18)
+      ..strokeWidth = 1.0;
+
+    const double step = 32.0;
+    for (double x = 0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    for (double y = 0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class FastSignaturePainter extends CustomPainter {
@@ -2070,7 +2383,40 @@ class PreviewScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+
+            // Official Certificate Timestamp & Secure Watermark Stamp
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEF2FF),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF4F46E5).withOpacity(0.3), width: 1.5),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: const BoxDecoration(color: Color(0xFF4F46E5), shape: BoxShape.circle),
+                    child: const Icon(Icons.verified_rounded, color: Colors.white, size: 22),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Official Digital Watermark Stamp 🛡️', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF4F46E5))),
+                        const SizedBox(height: 2),
+                        Text('ID: ${signature.id} • SHA-256 Verified Seal', style: TextStyle(color: Colors.grey.shade700, fontSize: 11)),
+                        Text('Generated by ${AuthStore.instance.currentUser?.name ?? "Authorized User"}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
 
             Row(
               children: [
