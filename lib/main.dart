@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'screens/advanced_signature_screen.dart';
 
 void main() {
   runApp(const SignatureMakerApp());
@@ -1087,7 +1088,14 @@ class HomeScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           elevation: 3,
                         ),
-                        onPressed: () => onSwitchTab(1),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AdvancedSignatureScreen(),
+                            ),
+                          );
+                        },
                         child: const Text('Create Now →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
                       ),
                     ],

@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.signature_maker_app"
-    compileSdk = 34
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
