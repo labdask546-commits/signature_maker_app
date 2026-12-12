@@ -1533,6 +1533,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   String _selectedCategory = 'Official';
   String? _galleryImageName;
   bool _showGridGuidelines = true;
+  bool _isDrawing = false;
 
   final List<Color> _palette = const [
     Color(0xFF4F46E5), // Indigo
@@ -1687,7 +1688,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
+        physics: _isDrawing ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1784,6 +1785,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                       builder: (context, strokes, _) {
                         return GestureDetector(
                           onPanStart: (details) {
+                            setState(() => _isDrawing = true);
                             _redoStrokes.clear();
                             _currentPoints = [details.localPosition];
                           },
@@ -1802,6 +1804,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                             _strokesNotifier.value = updated;
                           },
                           onPanEnd: (details) {
+                            setState(() => _isDrawing = false);
                             final updated = List<DrawnStroke>.from(_strokesNotifier.value);
                             if (updated.isNotEmpty && updated.last.isLive) {
                               final last = updated.removeLast();
@@ -1814,6 +1817,9 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                             }
                             _strokesNotifier.value = updated;
                             _currentPoints = [];
+                          },
+                          onPanCancel: () {
+                            setState(() => _isDrawing = false);
                           },
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(20),
