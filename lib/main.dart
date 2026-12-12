@@ -1187,6 +1187,15 @@ class _HomeScreenState extends State<HomeScreen>
                                 const Expanded(
                                   child: Text('Create Custom Signature', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                                 ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(color: Colors.white30),
+                                  ),
+                                  child: const Text('✨ PRO', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 10),
