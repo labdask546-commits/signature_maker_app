@@ -905,11 +905,81 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 }
 
 // ==========================================
-// 8. HOME SCREEN
+// 8. HOME SCREEN (STRONG & CONTINUOUS MOTION)
 // ==========================================
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final Function(int) onSwitchTab;
   const HomeScreen({Key? key, required this.onSwitchTab}) : super(key: key);
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen>
+    with TickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final AnimationController _pulseController;
+  late final Animation<double> _pulseAnimation;
+
+  bool _pressedHero1 = false;
+  bool _pressedHero2 = false;
+  bool _pressedQuick1 = false;
+  bool _pressedQuick2 = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1050),
+    )..forward();
+
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1600),
+    )..repeat(reverse: true);
+
+    _pulseAnimation = Tween<double>(begin: -4.0, end: 4.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _entranceController.dispose();
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  Widget _staggeredItem({
+    required int index,
+    required Widget child,
+  }) {
+    final double start = (index * 0.13).clamp(0.0, 0.65);
+    final double end = (start + 0.35).clamp(0.0, 1.0);
+    final curved = CurvedAnimation(
+      parent: _entranceController,
+      curve: Interval(start, end, curve: Curves.easeOutBack),
+    );
+
+    return AnimatedBuilder(
+      animation: curved,
+      builder: (context, inner) {
+        final v = curved.value.clamp(0.0, 1.15);
+        return Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset(0, 42 * (1.0 - v.clamp(0.0, 1.0))),
+            child: Transform.scale(
+              scale: 0.88 + (0.12 * v.clamp(0.0, 1.0)),
+              child: inner,
+            ),
+          ),
+        );
+      },
+      child: child,
+    );
+  }
 
   void _showProfileModal(BuildContext context) {
     final user = AuthStore.instance.currentUser;
@@ -971,6 +1041,23 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
+  Widget _floatingIconBadge(IconData icon) {
+    return AnimatedBuilder(
+      animation: _pulseAnimation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _pulseAnimation.value),
+          child: child,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
+        child: Icon(icon, color: Colors.white, size: 28),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -988,13 +1075,23 @@ class HomeScreen extends StatelessWidget {
               child: const Icon(Icons.draw_rounded, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Signature Maker',
-              style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 19),
+            const Expanded(
+              child: Text(
+                'Signature Maker',
+                style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 17),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.animation_rounded, color: Color(0xFF4F46E5)),
+            tooltip: 'Replay Entrance Motion',
+            onPressed: () {
+              _entranceController.forward(from: 0.0);
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.notifications_none_rounded, color: Colors.black87),
             onPressed: () {
@@ -1036,187 +1133,251 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Good day, $userName 👋', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                        Text('Create, manage & stamp digital signatures', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-
-                                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(color: const Color(0xFF4F46E5).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
-                    ],
-                  ),
+                _staggeredItem(
+                  index: 0,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
-                            child: const Icon(Icons.edit_note_rounded, color: Colors.white, size: 28),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text('Create Custom Signature', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const Text('Design smooth vector signatures with vibrant colors & transparent export.', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                      const SizedBox(height: 18),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF4F46E5),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 3,
-                        ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const AdvancedSignatureScreen(),
-                            ),
-                          );
-                        },
-                        child: const Text('Create Now →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                      ),
+                      Text('Good day, $userName 👋', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                      Text('Create, manage & stamp digital signatures', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Hero Card 1: Create Custom Signature
+                _staggeredItem(
+                  index: 1,
+                  child: GestureDetector(
+                    onTapDown: (_) => setState(() => _pressedHero1 = true),
+                    onTapCancel: () => setState(() => _pressedHero1 = false),
+                    onTapUp: (_) {
+                      setState(() => _pressedHero1 = false);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => const AdvancedSignatureScreen(),
+                        ),
+                      );
+                    },
+                    child: AnimatedScale(
+                      scale: _pressedHero1 ? 0.94 : 1.0,
+                      duration: const Duration(milliseconds: 140),
+                      curve: Curves.easeOutCubic,
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(color: const Color(0xFF4F46E5).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                _floatingIconBadge(Icons.edit_note_rounded),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text('Create Custom Signature', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            const Text('Design smooth vector signatures with vibrant colors & transparent export.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                            const SizedBox(height: 18),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF4F46E5),
+                                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                elevation: 3,
+                              ),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const AdvancedSignatureScreen(),
+                                  ),
+                                );
+                              },
+                              child: const Text('Create Now →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF06B6D4), Color(0xFF3B82F6), Color(0xFF1D4ED8)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(22),
-                    boxShadow: [
-                      BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: const BoxDecoration(color: Colors.white24, shape: BoxShape.circle),
-                            child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 28),
+
+                // Hero Card 2: Auto-Signature Generator
+                _staggeredItem(
+                  index: 2,
+                  child: GestureDetector(
+                    onTapDown: (_) => setState(() => _pressedHero2 = true),
+                    onTapCancel: () => setState(() => _pressedHero2 = false),
+                    onTapUp: (_) {
+                      setState(() => _pressedHero2 = false);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => const AutoSignatureScreen()),
+                      );
+                    },
+                    child: AnimatedScale(
+                      scale: _pressedHero2 ? 0.94 : 1.0,
+                      duration: const Duration(milliseconds: 140),
+                      curve: Curves.easeOutCubic,
+                      child: Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF06B6D4), Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                          const SizedBox(width: 12),
-                          const Text('Auto-Signature Generator ✍️', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      const Text('Type your name and instantly generate stylish cursive signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
-                      const SizedBox(height: 18),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: const Color(0xFF06B6D4),
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 3,
+                          borderRadius: BorderRadius.circular(22),
+                          boxShadow: [
+                            BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.35), blurRadius: 15, offset: const Offset(0, 8)),
+                          ],
                         ),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const AutoSignatureScreen()),
-                          );
-                        },
-                        child: const Text('Generate Auto-Sign →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                _floatingIconBadge(Icons.auto_awesome_rounded),
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Text('Auto-Signature Generator ✍️', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            const Text('Type your name and instantly generate stylish cursive signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                            const SizedBox(height: 18),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF06B6D4),
+                                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                elevation: 3,
+                              ),
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const AutoSignatureScreen()),
+                                );
+                              },
+                              child: const Text('Generate Auto-Sign →', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                            ),
+                          ],
+                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 20),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => onSwitchTab(2),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF3B82F6)]),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.folder_copy_rounded, color: Colors.white, size: 28),
-                              const SizedBox(height: 12),
-                              const Text('My Signatures', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                              Text('${recentSigs.length} Saved', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: GestureDetector(
-                        onTap: () => onSwitchTab(3),
-                        child: Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEF4444)]),
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(color: const Color(0xFFF59E0B).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 28),
-                              const SizedBox(height: 12),
-                              const Text('Sign PDF / PNG', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                              const Text('Quick Stamp', style: TextStyle(color: Colors.white70, fontSize: 12)),
-                            ],
+                // Quick Action Row
+                _staggeredItem(
+                  index: 3,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: GestureDetector(
+                          onTapDown: (_) => setState(() => _pressedQuick1 = true),
+                          onTapCancel: () => setState(() => _pressedQuick1 = false),
+                          onTapUp: (_) {
+                            setState(() => _pressedQuick1 = false);
+                            widget.onSwitchTab(2);
+                          },
+                          child: AnimatedScale(
+                            scale: _pressedQuick1 ? 0.94 : 1.0,
+                            duration: const Duration(milliseconds: 130),
+                            curve: Curves.easeOutCubic,
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF3B82F6)]),
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: [
+                                  BoxShadow(color: const Color(0xFF06B6D4).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.folder_copy_rounded, color: Colors.white, size: 28),
+                                  const SizedBox(height: 12),
+                                  const Text('My Signatures', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                                  Text('${recentSigs.length} Saved', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: GestureDetector(
+                          onTapDown: (_) => setState(() => _pressedQuick2 = true),
+                          onTapCancel: () => setState(() => _pressedQuick2 = false),
+                          onTapUp: (_) {
+                            setState(() => _pressedQuick2 = false);
+                            widget.onSwitchTab(3);
+                          },
+                          child: AnimatedScale(
+                            scale: _pressedQuick2 ? 0.94 : 1.0,
+                            duration: const Duration(milliseconds: 130),
+                            curve: Curves.easeOutCubic,
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(colors: [Color(0xFFF59E0B), Color(0xFFEF4444)]),
+                                borderRadius: BorderRadius.circular(18),
+                                boxShadow: [
+                                  BoxShadow(color: const Color(0xFFF59E0B).withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4)),
+                                ],
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Icon(Icons.picture_as_pdf_rounded, color: Colors.white, size: 28),
+                                  const SizedBox(height: 12),
+                                  const Text('Sign PDF / PNG', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
+                                  const Text('Quick Stamp', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Recent Signatures', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    TextButton(
-                      onPressed: () => onSwitchTab(2),
-                      child: const Text('View All', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
-                    ),
-                  ],
+                _staggeredItem(
+                  index: 4,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Recent Signatures', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      TextButton(
+                        onPressed: () => widget.onSwitchTab(2),
+                        child: const Text('View All', style: TextStyle(color: Color(0xFF4F46E5), fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
 
@@ -1228,12 +1389,32 @@ class HomeScreen extends StatelessWidget {
                     ),
                   )
                 else
-                  ...recentSigs.take(4).map((sig) => _buildSignatureTile(context, sig)).toList(),
+                  ...recentSigs.take(4).toList().asMap().entries.map(
+                        (entry) => _buildAnimatedSignatureTile(context, entry.value, entry.key),
+                      ),
               ],
             ),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildAnimatedSignatureTile(BuildContext context, SavedSignature sig, int idx) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: Duration(milliseconds: 520 + (idx * 130)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) {
+        return Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(40 * (1.0 - value), 0),
+            child: child,
+          ),
+        );
+      },
+      child: _buildSignatureTile(context, sig),
     );
   }
 
@@ -1253,37 +1434,53 @@ class HomeScreen extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: sig.color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                  child: Icon(
-                    sig.galleryImageName != null ? Icons.image_search_rounded : Icons.gesture_rounded,
-                    color: sig.color,
-                    size: 26,
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: sig.color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
+                    child: Icon(
+                      sig.galleryImageName != null ? Icons.image_search_rounded : Icons.gesture_rounded,
+                      color: sig.color,
+                      size: 26,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(sig.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    const SizedBox(height: 3),
-                    Row(
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                          child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
+                        Text(
+                          sig.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 8),
-                        Text(sig.date, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                              child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                sig.date,
+                                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
