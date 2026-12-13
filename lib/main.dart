@@ -240,7 +240,7 @@ class SignatureMakerApp extends StatelessWidget {
 }
 
 // ==========================================
-// 4. SPLASH SCREEN
+// 4. SPLASH SCREEN (EXECUTIVE ENTRANCE & AMBIENT GLOW)
 // ==========================================
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -250,43 +250,71 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _fadeAnimation;
-  late final Animation<double> _scaleAnimation;
-  late final Animation<double> _floatAnimation;
+    with TickerProviderStateMixin {
+  late final AnimationController _entranceController;
+  late final AnimationController _glowController;
+  late final Animation<double> _logoFade;
+  late final Animation<double> _logoScale;
+  late final Animation<double> _textFade;
+  late final Animation<Offset> _textSlide;
+  late final Animation<double> _buttonFade;
+  late final Animation<double> _glowPulse;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
+
+    // One-time smooth entrance (never fades out or blinks)
+    _entranceController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
+      duration: const Duration(milliseconds: 1100),
+    )..forward();
 
-    _fadeAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.55, curve: Curves.easeIn),
-    );
+    // Subtle ambient halo breathing on the emblem only
+    _glowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2400),
+    )..repeat(reverse: true);
 
-    _scaleAnimation = CurvedAnimation(
-      parent: _controller,
-      curve: const Interval(0.0, 0.65, curve: Curves.easeOutBack),
+    _logoFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.0, 0.50, curve: Curves.easeOut),
     );
-
-    _floatAnimation = Tween<double>(begin: -10.0, end: 10.0).animate(
+    _logoScale = Tween<double>(begin: 0.82, end: 1.0).animate(
       CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOut,
+        parent: _entranceController,
+        curve: const Interval(0.0, 0.55, curve: Curves.easeOutCubic),
       ),
     );
 
-    _controller.repeat(reverse: true);
+    _textFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.25, 0.75, curve: Curves.easeOut),
+    );
+    _textSlide = Tween<Offset>(
+      begin: const Offset(0, 0.18),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0.25, 0.75, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    _buttonFade = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.50, 1.0, curve: Curves.easeOut),
+    );
+
+    _glowPulse = Tween<double>(begin: 1.0, end: 1.08).animate(
+      CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
+    );
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _entranceController.dispose();
+    _glowController.dispose();
     super.dispose();
   }
 
@@ -296,92 +324,218 @@ class _SplashScreenState extends State<SplashScreen>
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF4F46E5), Color(0xFF7C3AED), Color(0xFFEC4899)],
+            colors: [
+              Color(0xFF0F172A), // Midnight Slate
+              Color(0xFF1E1B4B), // Deep Executive Indigo
+              Color(0xFF312E81), // Royal Indigo
+            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
         ),
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              return Opacity(
-                opacity: _fadeAnimation.value.clamp(0.0, 1.0),
-                child: Transform.translate(
-                  offset: Offset(0, _floatAnimation.value),
-                  child: Transform.scale(
-                    scale: _scaleAnimation.value.clamp(0.75, 1.14),
-                    child: child,
-                  ),
-                ),
-              );
-            },
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(28),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black26,
-                        blurRadius: 28,
-                        offset: Offset(0, 12),
-                      )
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.draw_rounded,
-                    size: 68,
-                    color: Color(0xFF4F46E5),
-                  ),
-                ),
-                const SizedBox(height: 28),
-                const Text(
-                  'Signature Maker Pro',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Play Store Edition • Fast • Secure Signatures',
-                  style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500),
-                ),
-                const SizedBox(height: 52),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF4F46E5),
-                    padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 16),
-                    elevation: 6,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: () {
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const LoginScreen()),
-                    );
-                  },
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('Get Started', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      SizedBox(width: 8),
-                      Icon(Icons.arrow_forward_rounded),
+        child: Stack(
+          children: [
+            // Subtle executive ambient glow orbs
+            Positioned(
+              top: -90,
+              right: -70,
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF6366F1).withOpacity(0.26),
+                      Colors.transparent,
                     ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+            Positioned(
+              bottom: -100,
+              left: -80,
+              child: Container(
+                width: 280,
+                height: 280,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      const Color(0xFF0EA5E9).withOpacity(0.20),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            SafeArea(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Emblem with subtle ambient pulse
+                      FadeTransition(
+                        opacity: _logoFade,
+                        child: ScaleTransition(
+                          scale: _logoScale,
+                          child: AnimatedBuilder(
+                            animation: _glowPulse,
+                            builder: (context, child) {
+                              return Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Transform.scale(
+                                    scale: _glowPulse.value,
+                                    child: Container(
+                                      width: 142,
+                                      height: 142,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: const Color(0xFF6366F1).withOpacity(0.18),
+                                        border: Border.all(
+                                          color: const Color(0xFF818CF8).withOpacity(0.35),
+                                          width: 1.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  child!,
+                                ],
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(26),
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x55000000),
+                                    blurRadius: 24,
+                                    offset: Offset(0, 10),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.draw_rounded,
+                                size: 58,
+                                color: Color(0xFF1E1B4B),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+
+                      // Brand Title & Subtitle
+                      FadeTransition(
+                        opacity: _textFade,
+                        child: SlideTransition(
+                          position: _textSlide,
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: Colors.white.withOpacity(0.16),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'DIGITAL SIGNATURE SUITE',
+                                  style: TextStyle(
+                                    color: Color(0xFFBAE6FD),
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 1.6,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const Text(
+                                'Signature Maker Pro',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 31,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                'Fast • Encrypted • Export-Ready Signatures',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.75),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 52),
+
+                      // Clean Solid CTA Button
+                      FadeTransition(
+                        opacity: _buttonFade,
+                        child: SizedBox(
+                          width: double.infinity,
+                          height: 56,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF1E1B4B),
+                              elevation: 8,
+                              shadowColor: Colors.black45,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: () {
+                              Navigator.pushReplacement(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const LoginScreen(),
+                                ),
+                              );
+                            },
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Get Started',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                                SizedBox(width: 10),
+                                Icon(Icons.arrow_forward_rounded, size: 20),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
