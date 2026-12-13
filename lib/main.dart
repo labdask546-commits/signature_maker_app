@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'screens/advanced_signature_screen.dart';
 
@@ -1330,7 +1331,7 @@ class _HomeScreenState extends State<HomeScreen>
                               ],
                             ),
                             const SizedBox(height: 10),
-                            const Text('Type your name and instantly generate stylish cursive signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                            const Text('Type your name and instantly generate 20 calligraphy signatures.', style: TextStyle(color: Colors.white70, fontSize: 13)),
                             const SizedBox(height: 18),
                             ElevatedButton(
                               style: ElevatedButton.styleFrom(
@@ -1961,8 +1962,275 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
 }
 
 // ==========================================
-// AUTO-SIGNATURE GENERATOR SCREEN
+// AUTO-SIGNATURE GENERATOR SCREEN (20 CALLIGRAPHY VECTOR STYLES)
 // ==========================================
+enum CalligraphyFlourishType {
+  flowingLoop,
+  executiveSweep,
+  royalQuill,
+  minimalistInk,
+  monogramCrest,
+  studioEdge,
+  ribbonTail,
+  doubleUnderline,
+  ceoUnderline,
+  minimalDot,
+  sharpSlash,
+  lassoLoop,
+  quillCurve,
+  waveStrike,
+  heritageUnderline,
+  classicSwoosh,
+  elegantBracket,
+  risingTail,
+  architectLine,
+  rapidStrike,
+}
+
+class SignatureStylePreset {
+  final int number;
+  final String name;
+  final String tag;
+  final TextStyle Function({Color? color, double? fontSize, FontWeight? fontWeight}) fontBuilder;
+  final double skewX;
+  final double letterSpacing;
+  final FontWeight fontWeight;
+  final CalligraphyFlourishType flourish;
+  final bool uppercase;
+
+  const SignatureStylePreset({
+    required this.number,
+    required this.name,
+    required this.tag,
+    required this.fontBuilder,
+    required this.skewX,
+    required this.letterSpacing,
+    required this.fontWeight,
+    required this.flourish,
+    this.uppercase = false,
+  });
+}
+
+class CalligraphySignaturePainter extends CustomPainter {
+  final String text;
+  final SignatureStylePreset preset;
+  final Color color;
+  final bool isThumbnail;
+
+  CalligraphySignaturePainter({
+    required this.text,
+    required this.preset,
+    required this.color,
+    this.isThumbnail = false,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final raw = text.trim().isEmpty ? 'Hassan Mehmood' : text.trim();
+    final displayText = preset.uppercase ? raw.toUpperCase() : raw;
+    final bool isMonogram = preset.flourish == CalligraphyFlourishType.monogramCrest;
+
+    // Auto-fit font size so full name NEVER truncates with "..."
+    double fontSize = isThumbnail ? 28.0 : 54.0;
+    const double minFontSize = 10.5;
+    final double maxAllowedWidth = size.width * (isMonogram ? 0.68 : 0.84);
+    final double maxAllowedHeight = size.height * 0.62;
+
+    late TextPainter textPainter;
+
+    while (fontSize >= minFontSize) {
+      final style = preset
+          .fontBuilder(
+        color: color,
+        fontSize: fontSize,
+        fontWeight: preset.fontWeight,
+      )
+          .copyWith(letterSpacing: preset.letterSpacing);
+
+      textPainter = TextPainter(
+        text: TextSpan(text: displayText, style: style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+
+      if (textPainter.width <= maxAllowedWidth &&
+          textPainter.height <= maxAllowedHeight) {
+        break;
+      }
+      fontSize -= 1.5;
+    }
+
+    final double textW = textPainter.width;
+    final double textH = textPainter.height;
+    final double monogramOffset = isMonogram ? (isThumbnail ? 14.0 : 26.0) : 0.0;
+    final double centerX = (size.width / 2) + monogramOffset;
+    final double centerY = size.height * 0.46;
+
+    canvas.save();
+    canvas.translate(centerX, centerY);
+    canvas.skew(preset.skewX, 0.0);
+
+    final Offset topLeft = Offset(-textW / 2, -textH / 2);
+    textPainter.paint(canvas, topLeft);
+
+    final Paint strokePaint = Paint()
+      ..color = color.withOpacity(0.90)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = isThumbnail ? 1.5 : 2.6;
+
+    final double leftX = -textW / 2 - (isThumbnail ? 4 : 10);
+    final double rightX = textW / 2 + (isThumbnail ? 6 : 16);
+    final double baseLineY = textH * 0.36;
+    final Path path = Path();
+
+    switch (preset.flourish) {
+      case CalligraphyFlourishType.flowingLoop:
+        path.moveTo(rightX - 6, baseLineY - 4);
+        path.cubicTo(rightX + 16, baseLineY - 14, rightX + 10, baseLineY + 14, leftX, baseLineY + 7);
+        break;
+
+      case CalligraphyFlourishType.executiveSweep:
+        path.moveTo(leftX, baseLineY + 7);
+        path.quadraticBezierTo(0, baseLineY + 14, rightX + 10, baseLineY - 8);
+        break;
+
+      case CalligraphyFlourishType.royalQuill:
+        path.moveTo(leftX - 2, -textH * 0.32);
+        path.quadraticBezierTo(0, -textH * 0.62, rightX + 2, -textH * 0.32);
+        path.moveTo(leftX, baseLineY + 6);
+        path.quadraticBezierTo(0, baseLineY + 11, rightX + 4, baseLineY + 2);
+        break;
+
+      case CalligraphyFlourishType.minimalistInk:
+        path.moveTo(leftX + 4, baseLineY + 6);
+        path.lineTo(rightX + 4, baseLineY + 2);
+        canvas.drawCircle(
+          Offset(rightX + (isThumbnail ? 7 : 12), baseLineY + 8),
+          isThumbnail ? 1.4 : 2.4,
+          Paint()..color = color,
+        );
+        break;
+
+      case CalligraphyFlourishType.monogramCrest:
+        final double radius = isThumbnail ? 12.0 : 22.0;
+        final Offset sealCenter = Offset(leftX - radius - (isThumbnail ? 4 : 8), 0);
+        canvas.drawOval(
+          Rect.fromCenter(center: sealCenter, width: radius * 2.1, height: radius * 1.8),
+          strokePaint,
+        );
+        final initialStyle = preset.fontBuilder(
+          color: color,
+          fontSize: isThumbnail ? 15.0 : 28.0,
+          fontWeight: FontWeight.w700,
+        );
+        final initialPainter = TextPainter(
+          text: TextSpan(text: displayText[0].toUpperCase(), style: initialStyle),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        initialPainter.paint(
+          canvas,
+          sealCenter - Offset(initialPainter.width / 2, initialPainter.height / 2),
+        );
+        path.moveTo(leftX, baseLineY + 6);
+        path.quadraticBezierTo(0, baseLineY + 10, rightX, baseLineY + 4);
+        break;
+
+      case CalligraphyFlourishType.studioEdge:
+      case CalligraphyFlourishType.risingTail:
+        path.moveTo(leftX + 4, baseLineY + 8);
+        path.cubicTo(-textW * 0.1, baseLineY + 14, textW * 0.35, baseLineY + 8, rightX + 12, baseLineY - textH * 0.32);
+        break;
+
+      case CalligraphyFlourishType.doubleUnderline:
+        path.moveTo(leftX, baseLineY + 5);
+        path.quadraticBezierTo(0, baseLineY + 9, rightX, baseLineY + 3);
+        path.moveTo(leftX + textW * 0.16, baseLineY + 11);
+        path.quadraticBezierTo(0, baseLineY + 14, rightX - textW * 0.10, baseLineY + 9);
+        break;
+
+      case CalligraphyFlourishType.ceoUnderline:
+        path.moveTo(leftX, baseLineY + 6);
+        path.lineTo(rightX, baseLineY + 6);
+        path.moveTo(rightX - 16, baseLineY + 11);
+        path.lineTo(rightX + 4, baseLineY + 11);
+        break;
+
+      case CalligraphyFlourishType.minimalDot:
+        path.moveTo(leftX + textW * 0.1, baseLineY + 6);
+        path.quadraticBezierTo(0, baseLineY + 10, rightX - textW * 0.1, baseLineY + 6);
+        break;
+
+      case CalligraphyFlourishType.sharpSlash:
+      case CalligraphyFlourishType.rapidStrike:
+        path.moveTo(leftX, baseLineY + 10);
+        path.lineTo(rightX + 10, baseLineY - 6);
+        break;
+
+      case CalligraphyFlourishType.lassoLoop:
+        path.moveTo(leftX, baseLineY + 4);
+        path.quadraticBezierTo(0, baseLineY + 14, rightX, baseLineY + 2);
+        path.quadraticBezierTo(rightX + 12, baseLineY - 8, rightX - 10, baseLineY - 8);
+        break;
+
+      case CalligraphyFlourishType.elegantBracket:
+        path.moveTo(leftX - 4, -textH * 0.22);
+        path.quadraticBezierTo(leftX - 12, 0, leftX - 4, baseLineY + 6);
+        path.moveTo(rightX + 4, -textH * 0.22);
+        path.quadraticBezierTo(rightX + 12, 0, rightX + 4, baseLineY + 6);
+        break;
+
+      case CalligraphyFlourishType.waveStrike:
+        path.moveTo(leftX, baseLineY + 6);
+        path.cubicTo(-textW * 0.2, baseLineY + 14, textW * 0.2, baseLineY - 2, rightX + 6, baseLineY + 6);
+        break;
+
+      case CalligraphyFlourishType.ribbonTail:
+      case CalligraphyFlourishType.quillCurve:
+      case CalligraphyFlourishType.heritageUnderline:
+      case CalligraphyFlourishType.classicSwoosh:
+      case CalligraphyFlourishType.architectLine:
+        path.moveTo(leftX, baseLineY + 5);
+        path.cubicTo(-textW * 0.15, baseLineY + 15, textW * 0.2, baseLineY + 2, rightX + 8, baseLineY - 4);
+        break;
+    }
+
+    canvas.drawPath(path, strokePaint);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant CalligraphySignaturePainter oldDelegate) {
+    return oldDelegate.text != text ||
+        oldDelegate.preset.number != preset.number ||
+        oldDelegate.color != color ||
+        oldDelegate.isThumbnail != isThumbnail;
+  }
+}
+
+Future<Uint8List?> renderCalligraphyToPngBytes({
+  required String text,
+  required Color color,
+  required SignatureStylePreset preset,
+  double width = 900,
+  double height = 360,
+}) async {
+  final recorder = ui.PictureRecorder();
+  final canvas = Canvas(recorder);
+  final painter = CalligraphySignaturePainter(
+    text: text,
+    color: color,
+    preset: preset,
+    isThumbnail: false,
+  );
+  painter.paint(canvas, Size(width, height));
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(width.toInt(), height.toInt());
+  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+  return byteData?.buffer.asUint8List();
+}
+
 class AutoSignatureScreen extends StatefulWidget {
   const AutoSignatureScreen({Key? key}) : super(key: key);
 
@@ -1970,16 +2238,24 @@ class AutoSignatureScreen extends StatefulWidget {
   State<AutoSignatureScreen> createState() => _AutoSignatureScreenState();
 }
 
-class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
+class _AutoSignatureScreenState extends State<AutoSignatureScreen>
+    with SingleTickerProviderStateMixin {
   late final TextEditingController _nameController;
+  late final AnimationController _entranceController;
   Color _selectedColor = const Color(0xFF4F46E5);
   int _selectedStyleIndex = 0;
+  bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
-    final currentUserName = AuthStore.instance.currentUser?.name ?? 'My Name';
+    final currentUserName = AuthStore.instance.currentUser?.name ?? 'Hassan Mehmood';
     _nameController = TextEditingController(text: currentUserName);
+
+    _entranceController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    )..forward();
   }
 
   final List<Color> _palette = const [
@@ -1991,14 +2267,231 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
     Color(0xFF000000), // Black
   ];
 
-  final List<String> _fontStyles = [
-    'Cursive Script',
-    'Elegant Bold',
-    'Classic Italic',
-    'Modern Slant',
+  static final List<SignatureStylePreset> _fontStyles = [
+    SignatureStylePreset(
+      number: 1,
+      name: 'Flowing Loop',
+      tag: 'Ornate Cursive',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.greatVibes(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.10,
+      letterSpacing: 0.8,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.flowingLoop,
+    ),
+    SignatureStylePreset(
+      number: 2,
+      name: 'Executive Sweep',
+      tag: 'Confident Bold',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.dancingScript(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.13,
+      letterSpacing: 0.5,
+      fontWeight: FontWeight.w700,
+      flourish: CalligraphyFlourishType.executiveSweep,
+    ),
+    SignatureStylePreset(
+      number: 3,
+      name: 'Royal Quill',
+      tag: 'Classic Formal',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.alexBrush(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.08,
+      letterSpacing: 0.7,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.royalQuill,
+    ),
+    SignatureStylePreset(
+      number: 4,
+      name: 'Minimalist Ink',
+      tag: 'Fine Monoline',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.sacramento(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.14,
+      letterSpacing: 1.0,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.minimalistInk,
+    ),
+    SignatureStylePreset(
+      number: 5,
+      name: 'Monogram Crest',
+      tag: 'Initial Seal',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.arizonia(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.10,
+      letterSpacing: 0.6,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.monogramCrest,
+    ),
+    SignatureStylePreset(
+      number: 6,
+      name: 'Studio Edge',
+      tag: 'Rising Brush',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.qwigley(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.12,
+      letterSpacing: 0.8,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.studioEdge,
+    ),
+    SignatureStylePreset(
+      number: 7,
+      name: 'Signature Velvet',
+      tag: 'Smooth Ribbon',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.allura(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.10,
+      letterSpacing: 0.8,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.ribbonTail,
+    ),
+    SignatureStylePreset(
+      number: 8,
+      name: 'Bold Founder',
+      tag: 'Brush Stroke',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.pacifico(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.08,
+      letterSpacing: 0.4,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.doubleUnderline,
+    ),
+    SignatureStylePreset(
+      number: 9,
+      name: 'Lawyer’s Seal',
+      tag: 'Sharp & Clean',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.satisfy(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.15,
+      letterSpacing: 0.5,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.ceoUnderline,
+    ),
+    SignatureStylePreset(
+      number: 10,
+      name: 'Daily Autograph',
+      tag: 'Natural Hand',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.caveat(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.16,
+      letterSpacing: 0.5,
+      fontWeight: FontWeight.w600,
+      flourish: CalligraphyFlourishType.minimalDot,
+    ),
+    SignatureStylePreset(
+      number: 11,
+      name: 'Dynamic Brush',
+      tag: 'Power Slant',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.kaushanScript(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.14,
+      letterSpacing: 0.4,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.sharpSlash,
+    ),
+    SignatureStylePreset(
+      number: 12,
+      name: 'Retro Sign',
+      tag: 'Vintage Loop',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.yellowtail(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.10,
+      letterSpacing: 0.6,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.lassoLoop,
+    ),
+    SignatureStylePreset(
+      number: 13,
+      name: 'Aristocrat',
+      tag: 'High Calligraphy',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.pinyonScript(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.08,
+      letterSpacing: 0.9,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.quillCurve,
+    ),
+    SignatureStylePreset(
+      number: 14,
+      name: 'Velvet Wave',
+      tag: 'Artistic Script',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.rougeScript(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.12,
+      letterSpacing: 0.7,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.waveStrike,
+    ),
+    SignatureStylePreset(
+      number: 15,
+      name: 'Modern Notary',
+      tag: 'Steady Pen',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.marckScript(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.14,
+      letterSpacing: 0.6,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.heritageUnderline,
+    ),
+    SignatureStylePreset(
+      number: 16,
+      name: 'Milanese Fine',
+      tag: 'Slanted Silk',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.italianno(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.10,
+      letterSpacing: 1.0,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.classicSwoosh,
+    ),
+    SignatureStylePreset(
+      number: 17,
+      name: 'CEO Initials',
+      tag: 'Heritage Ink',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.mrDeHaviland(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.06,
+      letterSpacing: 0.8,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.elegantBracket,
+    ),
+    SignatureStylePreset(
+      number: 18,
+      name: 'Diplomat Feather',
+      tag: 'Fine Feather',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.herrVonMuellerhoff(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.06,
+      letterSpacing: 0.9,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.risingTail,
+    ),
+    SignatureStylePreset(
+      number: 19,
+      name: 'Architect Hand',
+      tag: 'Drafting Pen',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.laBelleAurore(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.12,
+      letterSpacing: 0.7,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.architectLine,
+    ),
+    SignatureStylePreset(
+      number: 20,
+      name: 'Rapid Pen',
+      tag: 'Fast Autograph',
+      fontBuilder: ({color, fontSize, fontWeight}) =>
+          GoogleFonts.kristi(color: color, fontSize: fontSize, fontWeight: fontWeight),
+      skewX: -0.16,
+      letterSpacing: 0.8,
+      fontWeight: FontWeight.w400,
+      flourish: CalligraphyFlourishType.rapidStrike,
+    ),
   ];
 
-  void _saveAutoSignature() {
+  Future<void> _saveAutoSignature() async {
+    if (_isSaving) return;
     final text = _nameController.text.trim();
     if (text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2007,16 +2500,29 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
       return;
     }
 
+    setState(() => _isSaving = true);
+
+    final preset = _fontStyles[_selectedStyleIndex];
+    final pngBytes = await renderCalligraphyToPngBytes(
+      text: text,
+      color: _selectedColor,
+      preset: preset,
+    );
+
     SignatureStore.instance.addSignature(
-      text,
+      '$text • ${preset.name}',
       'Auto-Generated',
       _selectedColor,
       [],
-      galleryImageName: 'Auto_${_fontStyles[_selectedStyleIndex]}_$text.png',
+      galleryImageName: 'Auto_${preset.number}_${preset.name.replaceAll(' ', '_')}.png',
+      pickedImageBytes: pngBytes,
     );
 
+    if (!mounted) return;
+    setState(() => _isSaving = false);
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Auto-Signature generated and saved successfully! ✍️')),
+      SnackBar(content: Text('${preset.name} signature saved successfully! ✍️')),
     );
 
     Navigator.push(
@@ -2032,11 +2538,15 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _entranceController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final activePreset = _fontStyles[_selectedStyleIndex];
+    final currentInput = _nameController.text;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Auto-Signature Generator', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
@@ -2045,11 +2555,15 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
         iconTheme: const IconThemeData(color: Colors.black87),
       ),
       body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Type your name & instantly generate stylish cursive signatures:', style: TextStyle(color: Colors.grey, fontSize: 13)),
+            Text(
+              'Type your name & choose from ${_fontStyles.length} calligraphy signature styles:',
+              style: const TextStyle(color: Colors.grey, fontSize: 13),
+            ),
             const SizedBox(height: 16),
             TextField(
               controller: _nameController,
@@ -2063,47 +2577,132 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
               onChanged: (_) => setState(() {}),
             ),
             const SizedBox(height: 20),
-            const Text('Select Signature Style:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Select Signature Style:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_selectedStyleIndex + 1} / ${_fontStyles.length} Styles',
+                    style: const TextStyle(
+                      color: Color(0xFF4F46E5),
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
+
+            // Horizontal Scrollable 20 Calligraphy Signature Cards
             SizedBox(
-              height: 110,
+              height: 132,
               child: ListView.builder(
+                physics: const BouncingScrollPhysics(),
                 scrollDirection: Axis.horizontal,
                 itemCount: _fontStyles.length,
                 itemBuilder: (context, index) {
+                  final preset = _fontStyles[index];
                   final isSelected = _selectedStyleIndex == index;
-                  return GestureDetector(
-                    onTap: () => setState(() => _selectedStyleIndex = index),
-                    child: Container(
-                      width: 170,
-                      margin: const EdgeInsets.only(right: 12),
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: isSelected ? const Color(0xFFEEF2FF) : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade300,
-                          width: isSelected ? 2 : 1,
+
+                  return AnimatedBuilder(
+                    animation: _entranceController,
+                    builder: (context, child) {
+                      final delay = (index * 0.03).clamp(0.0, 0.5);
+                      final end = (delay + 0.5).clamp(0.0, 1.0);
+                      final curve = CurvedAnimation(
+                        parent: _entranceController,
+                        curve: Interval(delay, end, curve: Curves.easeOutBack),
+                      );
+                      return Opacity(
+                        opacity: curve.value.clamp(0.0, 1.0),
+                        child: Transform.translate(
+                          offset: Offset(24 * (1.0 - curve.value.clamp(0.0, 1.0)), 0),
+                          child: child,
                         ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            _nameController.text.isEmpty ? 'Signature' : _nameController.text,
-                            style: TextStyle(
-                              color: _selectedColor,
-                              fontSize: index == 1 ? 20 : 18,
-                              fontWeight: index == 1 ? FontWeight.w900 : FontWeight.w600,
-                              fontStyle: index % 2 == 0 ? FontStyle.italic : FontStyle.normal,
-                              letterSpacing: index == 3 ? 2.0 : 0.5,
+                      );
+                    },
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedStyleIndex = index),
+                      child: AnimatedScale(
+                        scale: isSelected ? 1.03 : 0.98,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutCubic,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          width: 190,
+                          margin: const EdgeInsets.only(right: 12),
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          decoration: BoxDecoration(
+                            color: isSelected ? const Color(0xFFEEF2FF) : Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade300,
+                              width: isSelected ? 2 : 1,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            boxShadow: isSelected
+                                ? [
+                              BoxShadow(
+                                color: const Color(0xFF4F46E5).withOpacity(0.16),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ]
+                                : [],
                           ),
-                          const SizedBox(height: 8),
-                          Text(_fontStyles[index], style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                        ],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    '${preset.number.toString().padLeft(2, '0')}.',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade500,
+                                    ),
+                                  ),
+                                  Text(
+                                    preset.tag,
+                                    style: TextStyle(fontSize: 9, color: Colors.grey.shade500),
+                                  ),
+                                ],
+                              ),
+                              Expanded(
+                                child: SizedBox(
+                                  width: double.infinity,
+                                  child: CustomPaint(
+                                    painter: CalligraphySignaturePainter(
+                                      text: currentInput,
+                                      preset: preset,
+                                      color: _selectedColor,
+                                      isThumbnail: true,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                preset.name,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  color: isSelected ? const Color(0xFF4F46E5) : Colors.grey.shade800,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   );
@@ -2112,25 +2711,54 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
             ),
             const SizedBox(height: 24),
 
+            // Large Live Calligraphy Preview Box with Smooth AnimatedSwitcher Transition
             Container(
               width: double.infinity,
-              height: 180,
+              height: 200,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _selectedColor.withOpacity(0.25), width: 1.5),
                 boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 10, offset: Offset(0, 4))],
               ),
-              child: Center(
-                child: Text(
-                  _nameController.text.isEmpty ? 'Your Signature Here' : _nameController.text,
-                  style: TextStyle(
-                    color: _selectedColor,
-                    fontSize: 34,
-                    fontWeight: _selectedStyleIndex == 1 ? FontWeight.w900 : FontWeight.bold,
-                    fontStyle: _selectedStyleIndex % 2 == 0 ? FontStyle.italic : FontStyle.normal,
-                    letterSpacing: _selectedStyleIndex == 3 ? 3.0 : 1.0,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(
+                          opacity: animation,
+                          child: ScaleTransition(
+                            scale: Tween<double>(begin: 0.92, end: 1.0).animate(
+                              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+                            ),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: SizedBox(
+                        key: ValueKey<String>('${_selectedStyleIndex}_${_selectedColor.value}_$currentInput'),
+                        width: double.infinity,
+                        height: double.infinity,
+                        child: CustomPaint(
+                          painter: CalligraphySignaturePainter(
+                            text: currentInput,
+                            preset: activePreset,
+                            color: _selectedColor,
+                            isThumbnail: false,
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  Text(
+                    'Style ${activePreset.number}: ${activePreset.name} • ${activePreset.tag}',
+                    style: TextStyle(fontSize: 11, color: Colors.grey.shade500, fontWeight: FontWeight.w500),
+                  ),
+                  const SizedBox(height: 4),
+                ],
               ),
             ),
             const SizedBox(height: 24),
@@ -2153,9 +2781,18 @@ class _AutoSignatureScreenState extends State<AutoSignatureScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 4,
                 ),
-                onPressed: _saveAutoSignature,
-                icon: const Icon(Icons.auto_awesome_rounded),
-                label: const Text('Save Auto-Generated Signature', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                onPressed: _isSaving ? null : _saveAutoSignature,
+                icon: _isSaving
+                    ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                )
+                    : const Icon(Icons.auto_awesome_rounded),
+                label: Text(
+                  _isSaving ? 'Saving...' : 'Save Auto-Generated Signature',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
             ),
           ],
@@ -2310,7 +2947,7 @@ class _MySignaturesScreenState extends State<MySignaturesScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 child: Row(
-                  children: ['All', 'Official', 'Personal', 'Bank', 'Initials'].map((cat) {
+                  children: ['All', 'Official', 'Personal', 'Auto-Generated', 'Bank', 'Initials'].map((cat) {
                     final isSelected = _selectedCategoryFilter == cat;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8.0),
@@ -2681,7 +3318,7 @@ class PreviewScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Official Certificate Timestamp & Secure Watermark Stamp (New Feature)
+            // Official Certificate Timestamp & Secure Watermark Stamp
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(14),
