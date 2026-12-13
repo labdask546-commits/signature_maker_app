@@ -4,12 +4,12 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:gal/gal.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'screens/advanced_signature_screen.dart';
 
 void main() {
   runApp(const SignatureMakerApp());
@@ -3462,7 +3462,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
       if (bytes == null) throw Exception('Empty image data');
 
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-        await Gal.putImageBytes(bytes);
+        await Gal.putImageBytes(bytes, name: _safeFileName().replaceAll('.png', ''));
       } else {
         final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
         await File('${dir.path}/${_safeFileName()}').writeAsBytes(bytes);
@@ -3672,4 +3672,392 @@ class _PreviewScreenState extends State<PreviewScreen> {
       ),
     );
   }
+}
+
+// ==========================================
+// 13. ADVANCED SIGNATURE SCREEN (DRAW, SAVE PNG & SHARE PNG)
+// ==========================================
+class _AdvStroke {
+  final List<Offset> points;
+  final Color color;
+  final double width;
+
+  _AdvStroke({
+    required this.points,
+    required this.color,
+    required this.width,
+  });
+}
+
+class AdvancedSignatureScreen extends StatefulWidget {
+  const AdvancedSignatureScreen({Key? key}) : super(key: key);
+
+  @override
+  State<AdvancedSignatureScreen> createState() => _AdvancedSignatureScreenState();
+}
+
+class _AdvancedSignatureScreenState extends State<AdvancedSignatureScreen> {
+  final GlobalKey _canvasKey = GlobalKey();
+  final List<_AdvStroke> _strokes = [];
+  List<Offset> _currentPoints = [];
+
+  Color _selectedColor = Colors.black;
+  double _strokeWidth = 3.0;
+  bool _transparentBackground = true;
+  bool _isProcessing = false;
+
+  final List<Color> _inkColors = const [
+    Colors.black,
+    Color(0xFF1565C0),
+    Color(0xFFD32F2F),
+    Color(0xFF2E7D32),
+    Color(0xFF6A1B9A),
+  ];
+
+  void _undo() {
+    if (_strokes.isEmpty) return;
+    setState(() {
+      _strokes.removeLast();
+    });
+  }
+
+  void _clear() {
+    setState(() {
+      _strokes.clear();
+      _currentPoints = [];
+    });
+  }
+
+  Future<Uint8List?> _captureSignaturePng() async {
+    if (_strokes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please draw a signature first!')),
+      );
+      return null;
+    }
+
+    final boundary =
+    _canvasKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return null;
+
+    final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
+    final ByteData? byteData =
+    await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
+  Future<void> _savePng() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final bytes = await _captureSignaturePng();
+      if (bytes == null) return;
+
+      final fileName = 'Signature_${DateTime.now().millisecondsSinceEpoch}';
+
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        await Gal.putImageBytes(bytes, name: fileName);
+      } else {
+        final dir =
+            await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+        final file = File('${dir.path}/$fileName.png');
+        await file.writeAsBytes(bytes);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _transparentBackground
+                ? 'Transparent PNG saved to Gallery!'
+                : 'PNG saved to Gallery!',
+          ),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not save PNG: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _sharePng() async {
+    if (_isProcessing) return;
+    setState(() => _isProcessing = true);
+
+    try {
+      final bytes = await _captureSignaturePng();
+      if (bytes == null) return;
+
+      final tempDir = await getTemporaryDirectory();
+      final file = File(
+        '${tempDir.path}/Signature_${DateTime.now().millisecondsSinceEpoch}.png',
+      );
+      await file.writeAsBytes(bytes);
+
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'image/png')],
+        text: 'Created with Signature Maker Pro',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not share PNG: $e'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF6F6FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF6F6FA),
+        elevation: 0,
+        foregroundColor: Colors.black87,
+        title: const Text(
+          'Create Signature',
+          style: TextStyle(fontWeight: FontWeight.w600, fontSize: 20),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.undo_rounded),
+            tooltip: 'Undo',
+            onPressed: _undo,
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete_outline_rounded),
+            tooltip: 'Clear',
+            onPressed: _clear,
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        child: Column(
+          children: [
+            // Signature Drawing Canvas
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF5F5F3),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: Colors.grey.shade400, width: 1.2),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(17),
+                  child: RepaintBoundary(
+                    key: _canvasKey,
+                    child: Container(
+                      color: _transparentBackground
+                          ? Colors.transparent
+                          : Colors.white,
+                      child: GestureDetector(
+                        onPanStart: (details) {
+                          setState(() {
+                            _currentPoints = [details.localPosition];
+                            _strokes.add(
+                              _AdvStroke(
+                                points: _currentPoints,
+                                color: _selectedColor,
+                                width: _strokeWidth,
+                              ),
+                            );
+                          });
+                        },
+                        onPanUpdate: (details) {
+                          setState(() {
+                            _currentPoints.add(details.localPosition);
+                          });
+                        },
+                        onPanEnd: (_) {
+                          _currentPoints = [];
+                        },
+                        child: CustomPaint(
+                          painter: _AdvSignaturePainter(strokes: _strokes),
+                          size: Size.infinite,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+
+            // Ink Color Selector
+            Row(
+              children: [
+                const Text(
+                  'Ink Color:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(width: 14),
+                ..._inkColors.map((color) {
+                  final isSelected = _selectedColor == color;
+                  return GestureDetector(
+                    onTap: () => setState(() => _selectedColor = color),
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 12),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: color,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFFF59E0B)
+                              : Colors.transparent,
+                          width: 3,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Thickness Slider
+            Row(
+              children: [
+                const Text(
+                  'Thickness:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                Expanded(
+                  child: Slider(
+                    value: _strokeWidth,
+                    min: 1.0,
+                    max: 10.0,
+                    activeColor: const Color(0xFF4F46E5),
+                    onChanged: (val) => setState(() => _strokeWidth = val),
+                  ),
+                ),
+                Text(
+                  '${_strokeWidth.toStringAsFixed(1)} px',
+                  style: const TextStyle(fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+
+            // Transparent Background Toggle
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(
+                'Transparent Background (PNG)',
+                style: TextStyle(fontWeight: FontWeight.w500, fontSize: 15),
+              ),
+              subtitle: const Text(
+                'Document par lagane ke liye best',
+                style: TextStyle(fontSize: 12, color: Colors.black54),
+              ),
+              activeColor: const Color(0xFF4F46E5),
+              value: _transparentBackground,
+              onChanged: (val) => setState(() => _transparentBackground = val),
+            ),
+            const SizedBox(height: 12),
+
+            // Save PNG & Share PNG Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF4F46E5),
+                      side: BorderSide(color: Colors.grey.shade400),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    onPressed: _isProcessing ? null : _savePng,
+                    icon: const Icon(Icons.download_rounded),
+                    label: Text(
+                      _isProcessing ? 'Saving...' : 'Save PNG',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF4F46E5),
+                      elevation: 1,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(30),
+                      ),
+                    ),
+                    onPressed: _isProcessing ? null : _sharePng,
+                    icon: const Icon(Icons.share_rounded),
+                    label: const Text(
+                      'Share PNG',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdvSignaturePainter extends CustomPainter {
+  final List<_AdvStroke> strokes;
+
+  _AdvSignaturePainter({required this.strokes});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final stroke in strokes) {
+      if (stroke.points.isEmpty) continue;
+      final paint = Paint()
+        ..color = stroke.color
+        ..strokeWidth = stroke.width
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
+
+      if (stroke.points.length == 1) {
+        canvas.drawPoints(ui.PointMode.points, stroke.points, paint);
+      } else {
+        final path = Path()
+          ..moveTo(stroke.points.first.dx, stroke.points.first.dy);
+        for (int i = 0; i < stroke.points.length - 1; i++) {
+          final p0 = stroke.points[i];
+          final p1 = stroke.points[i + 1];
+          path.quadraticBezierTo(
+            p0.dx,
+            p0.dy,
+            (p0.dx + p1.dx) / 2,
+            (p0.dy + p1.dy) / 2,
+          );
+        }
+        canvas.drawPath(path, paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _AdvSignaturePainter oldDelegate) => true;
 }
