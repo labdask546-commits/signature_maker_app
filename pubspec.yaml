@@ -15,6 +15,7 @@ dependencies:
   path_provider: ^2.1.4
   share_plus: ^10.0.2
   google_fonts: ^6.1.0
+  gal: ^3.0.1
 
 dev_dependencies:
   flutter_test:

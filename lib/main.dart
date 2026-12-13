@@ -1,8 +1,14 @@
+import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'screens/advanced_signature_screen.dart';
 
 void main() {
@@ -3226,13 +3232,264 @@ class _SignImageScreenState extends State<SignImageScreen> {
 // ==========================================
 // 12. PREVIEW & EXPORT SCREEN
 // ==========================================
-class PreviewScreen extends StatelessWidget {
+class PreviewScreen extends StatefulWidget {
   final SavedSignature signature;
 
   const PreviewScreen({Key? key, required this.signature}) : super(key: key);
 
   @override
+  State<PreviewScreen> createState() => _PreviewScreenState();
+}
+
+class _PreviewScreenState extends State<PreviewScreen> {
+  bool _isExporting = false;
+
+  String _safeFileName() {
+    final clean = widget.signature.title
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '_')
+        .replaceAll(RegExp(r'_+'), '_');
+    return '${clean}_${widget.signature.id}.png';
+  }
+
+  Future<Uint8List?> _exportSignaturePngBytes({bool whiteBackground = false}) async {
+    final sig = widget.signature;
+
+    if (sig.pickedImageBytes != null && !whiteBackground) {
+      return sig.pickedImageBytes;
+    }
+
+    const double width = 900;
+    const double height = 380;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+
+    if (whiteBackground) {
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, width, height),
+        Paint()..color = Colors.white,
+      );
+    }
+
+    if (sig.pickedImageBytes != null) {
+      final codec = await ui.instantiateImageCodec(sig.pickedImageBytes!);
+      final frame = await codec.getNextFrame();
+      final img = frame.image;
+      final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
+      final dst = Rect.fromLTWH(40, 20, width - 80, height - 40);
+      canvas.drawImageRect(img, src, dst, Paint());
+    } else if (sig.strokes.isNotEmpty) {
+      canvas.save();
+      canvas.scale(2.4, 1.45);
+      FastSignaturePainter(strokes: sig.strokes).paint(canvas, const Size(375, 260));
+      canvas.restore();
+    } else {
+      CalligraphySignaturePainter(
+        text: sig.title,
+        preset: _AutoSignatureScreenState._fontStyles.first,
+        color: sig.color,
+        isThumbnail: false,
+      ).paint(canvas, const Size(width, height));
+    }
+
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width.toInt(), height.toInt());
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    return byteData?.buffer.asUint8List();
+  }
+
+  Future<void> _shareViaPlatform(String platformName) async {
+    Navigator.pop(context);
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      final bytes = await _exportSignaturePngBytes(whiteBackground: true);
+      if (bytes == null) throw Exception('Could not generate signature PNG');
+
+      final tempDir = await getTemporaryDirectory();
+      final file = File('${tempDir.path}/${_safeFileName()}');
+      await file.writeAsBytes(bytes);
+
+      await Share.shareXFiles(
+        [XFile(file.path, mimeType: 'image/png')],
+        text: '${widget.signature.title} — Created with Signature Maker Pro',
+        subject: widget.signature.title,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Share failed for $platformName: $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  void _showShareOptionsSheet() {
+    final shareApps = [
+      {'name': 'WhatsApp', 'icon': Icons.chat_rounded, 'color': const Color(0xFF25D366)},
+      {'name': 'Facebook', 'icon': Icons.facebook_rounded, 'color': const Color(0xFF1877F2)},
+      {'name': 'TikTok', 'icon': Icons.music_note_rounded, 'color': const Color(0xFF000000)},
+      {'name': 'Instagram', 'icon': Icons.camera_alt_rounded, 'color': const Color(0xFFE4405F)},
+      {'name': 'Email', 'icon': Icons.email_rounded, 'color': const Color(0xFFEA4335)},
+      {'name': 'More Apps', 'icon': Icons.share_rounded, 'color': const Color(0xFF4F46E5)},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Share Signature Via',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Choose an app to share ${widget.signature.title} PNG',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 20),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: shareApps.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 14,
+                crossAxisSpacing: 12,
+                childAspectRatio: 1.05,
+              ),
+              itemBuilder: (context, index) {
+                final app = shareApps[index];
+                final Color appColor = app['color'] as Color;
+                final String appName = app['name'] as String;
+                final IconData appIcon = app['icon'] as IconData;
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => _shareViaPlatform(appName),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: appColor.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: appColor.withOpacity(0.2)),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        CircleAvatar(
+                          radius: 22,
+                          backgroundColor: appColor,
+                          child: Icon(appIcon, color: Colors.white, size: 22),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          appName,
+                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _downloadPng() async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      final bytes = await _exportSignaturePngBytes(whiteBackground: false);
+      if (bytes == null) throw Exception('Empty PNG data');
+
+      Directory? targetDir;
+      if (!kIsWeb && Platform.isWindows) {
+        targetDir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+      } else {
+        targetDir = await getApplicationDocumentsDirectory();
+      }
+
+      final filePath = '${targetDir.path}/${_safeFileName()}';
+      final file = File(filePath);
+      await file.writeAsBytes(bytes);
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('PNG Downloaded: ${_safeFileName()}'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Download failed: $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  Future<void> _saveToGalleryAndFinish() async {
+    if (_isExporting) return;
+    setState(() => _isExporting = true);
+
+    try {
+      final bytes = await _exportSignaturePngBytes(whiteBackground: true);
+      if (bytes == null) throw Exception('Empty image data');
+
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        await Gal.putImageBytes(bytes);
+      } else {
+        final dir = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+        await File('${dir.path}/${_safeFileName()}').writeAsBytes(bytes);
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Saved picture to Gallery! 🎉'),
+          backgroundColor: Colors.green.shade700,
+        ),
+      );
+      Navigator.popUntil(context, (route) => route.isFirst);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save to Gallery: $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isExporting = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final signature = widget.signature;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Preview & Export', style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
@@ -3240,7 +3497,7 @@ class PreviewScreen extends StatelessWidget {
         elevation: 0.5,
         iconTheme: const IconThemeData(color: Colors.black87),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           children: [
@@ -3310,7 +3567,11 @@ class PreviewScreen extends StatelessWidget {
                     Icon(Icons.gesture_rounded, size: 80, color: signature.color),
                   ],
                   const SizedBox(height: 16),
-                  Text(signature.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                  Text(
+                    signature.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20),
+                  ),
                   const SizedBox(height: 4),
                   Text('${signature.category} • Created ${signature.date}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
                 ],
@@ -3349,7 +3610,7 @@ class PreviewScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
             Row(
               children: [
@@ -3362,11 +3623,7 @@ class PreviewScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Signature shared via WhatsApp / Email! 📲')),
-                      );
-                    },
+                    onPressed: _isExporting ? null : _showShareOptionsSheet,
                     icon: const Icon(Icons.share_rounded),
                     label: const Text('Share'),
                   ),
@@ -3381,18 +3638,14 @@ class PreviewScreen extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Downloaded signature picture to Gallery! 📥')),
-                      );
-                    },
+                    onPressed: _isExporting ? null : _downloadPng,
                     icon: const Icon(Icons.download_rounded),
                     label: const Text('Download PNG'),
                   ),
                 ),
               ],
             ),
-            const Spacer(),
+            const SizedBox(height: 16),
 
             SizedBox(
               width: double.infinity,
@@ -3404,13 +3657,14 @@ class PreviewScreen extends StatelessWidget {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   elevation: 4,
                 ),
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Saved picture to Gallery! 🎉')),
-                  );
-                  Navigator.popUntil(context, (route) => route.isFirst);
-                },
-                child: const Text('Save Picture to Gallery & Finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                onPressed: _isExporting ? null : _saveToGalleryAndFinish,
+                child: _isExporting
+                    ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                )
+                    : const Text('Save Picture to Gallery & Finish', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
             ),
           ],
