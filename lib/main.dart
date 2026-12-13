@@ -1308,9 +1308,12 @@ class _HomeScreenState extends State<HomeScreen>
               child: const Icon(Icons.draw_rounded, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
-            const Text(
-              'Signature Maker',
-              style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 19),
+            const Expanded(
+              child: Text(
+                'Signature Maker',
+                style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 17),
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ],
         ),
@@ -1664,54 +1667,70 @@ class _HomeScreenState extends State<HomeScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  padding: sig.pickedImageBytes != null
-                      ? const EdgeInsets.all(4)
-                      : const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: sig.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: sig.pickedImageBytes != null
-                      ? ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.memory(
-                      sig.pickedImageBytes!,
-                      fit: BoxFit.contain,
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 50,
+                    padding: sig.pickedImageBytes != null
+                        ? const EdgeInsets.all(4)
+                        : const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: sig.color.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                  )
-                      : Icon(
-                    sig.galleryImageName != null
-                        ? Icons.image_search_rounded
-                        : Icons.gesture_rounded,
-                    color: sig.color,
-                    size: 26,
+                    child: sig.pickedImageBytes != null
+                        ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.memory(
+                        sig.pickedImageBytes!,
+                        fit: BoxFit.contain,
+                      ),
+                    )
+                        : Icon(
+                      sig.galleryImageName != null
+                          ? Icons.image_search_rounded
+                          : Icons.gesture_rounded,
+                      color: sig.color,
+                      size: 26,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(sig.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                    const SizedBox(height: 3),
-                    Row(
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                          child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
+                        Text(
+                          sig.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: 8),
-                        Text(sig.date, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                              child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                sig.date,
+                                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                ],
+              ),
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
