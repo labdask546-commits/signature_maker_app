@@ -1,5 +1,7 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'screens/advanced_signature_screen.dart';
 
 void main() {
@@ -72,7 +74,7 @@ class AuthStore extends ChangeNotifier {
       return 'Please enter both email and password!';
     }
     final matches = _registeredUsers.where(
-      (u) => u.email.toLowerCase() == email.trim().toLowerCase() && u.password == password,
+          (u) => u.email.toLowerCase() == email.trim().toLowerCase() && u.password == password,
     );
 
     if (matches.isEmpty) {
@@ -89,7 +91,7 @@ class AuthStore extends ChangeNotifier {
       return 'Please fill in all fields!';
     }
     final index = _registeredUsers.indexWhere(
-      (u) => u.email.toLowerCase() == email.trim().toLowerCase(),
+          (u) => u.email.toLowerCase() == email.trim().toLowerCase(),
     );
     if (index == -1) {
       return 'No registered account found with this email!';
@@ -121,6 +123,7 @@ class SavedSignature {
   final Color color;
   final List<DrawnStroke> strokes;
   final String? galleryImageName;
+  final Uint8List? pickedImageBytes;
 
   SavedSignature({
     required this.id,
@@ -130,6 +133,7 @@ class SavedSignature {
     required this.color,
     this.strokes = const [],
     this.galleryImageName,
+    this.pickedImageBytes,
   });
 }
 
@@ -171,7 +175,14 @@ class SignatureStore extends ChangeNotifier {
 
   List<SavedSignature> get signatures => List.unmodifiable(_signatures);
 
-  void addSignature(String title, String category, Color color, List<DrawnStroke> strokes, {String? galleryImageName}) {
+  void addSignature(
+      String title,
+      String category,
+      Color color,
+      List<DrawnStroke> strokes, {
+        String? galleryImageName,
+        Uint8List? pickedImageBytes,
+      }) {
     final newSig = SavedSignature(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: title.isEmpty ? 'Signature #${_signatures.length + 1}' : title,
@@ -180,6 +191,7 @@ class SignatureStore extends ChangeNotifier {
       color: color,
       strokes: strokes,
       galleryImageName: galleryImageName,
+      pickedImageBytes: pickedImageBytes,
     );
     _signatures.insert(0, newSig);
     notifyListeners();
@@ -223,8 +235,53 @@ class SignatureMakerApp extends StatelessWidget {
 // ==========================================
 // 4. SPLASH SCREEN
 // ==========================================
-class SplashScreen extends StatelessWidget {
+class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
+  late final Animation<double> _floatAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.55, curve: Curves.easeIn),
+    );
+
+    _scaleAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.0, 0.65, curve: Curves.easeOutBack),
+    );
+
+    _floatAnimation = Tween<double>(begin: -10.0, end: 10.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: Curves.easeInOut,
+      ),
+    );
+
+    _controller.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -238,70 +295,85 @@ class SplashScreen extends StatelessWidget {
           ),
         ),
         child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(28),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black12,
-                      blurRadius: 25,
-                      offset: Offset(0, 10),
-                    )
-                  ],
-                ),
-                child: const Icon(
-                  Icons.draw_rounded,
-                  size: 68,
-                  color: Color(0xFF4F46E5),
-                ),
-              ),
-              const SizedBox(height: 28),
-              const Text(
-                'Signature Maker Pro',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Play Store Edition • Fast • Secure Signatures',
-                style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 52),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: const Color(0xFF4F46E5),
-                  padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 16),
-                  elevation: 6,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) {
+              return Opacity(
+                opacity: _fadeAnimation.value.clamp(0.0, 1.0),
+                child: Transform.translate(
+                  offset: Offset(0, _floatAnimation.value),
+                  child: Transform.scale(
+                    scale: _scaleAnimation.value.clamp(0.75, 1.14),
+                    child: child,
                   ),
                 ),
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (context) => const LoginScreen()),
-                  );
-                },
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('Get Started', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                    SizedBox(width: 8),
-                    Icon(Icons.arrow_forward_rounded),
-                  ],
+              );
+            },
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(28),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black26,
+                        blurRadius: 28,
+                        offset: Offset(0, 12),
+                      )
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.draw_rounded,
+                    size: 68,
+                    color: Color(0xFF4F46E5),
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 28),
+                const Text(
+                  'Signature Maker Pro',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Play Store Edition • Fast • Secure Signatures',
+                  style: TextStyle(color: Colors.white70, fontSize: 14, fontWeight: FontWeight.w500),
+                ),
+                const SizedBox(height: 52),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF4F46E5),
+                    padding: const EdgeInsets.symmetric(horizontal: 44, vertical: 16),
+                    elevation: 6,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (context) => const LoginScreen()),
+                    );
+                  },
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('Get Started', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      SizedBox(width: 8),
+                      Icon(Icons.arrow_forward_rounded),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1028,7 +1100,7 @@ class _HomeScreenState extends State<HomeScreen>
                   Navigator.pushAndRemoveUntil(
                     context,
                     MaterialPageRoute(builder: (context) => const LoginScreen()),
-                    (route) => false,
+                        (route) => false,
                   );
                 },
                 icon: const Icon(Icons.logout_rounded),
@@ -1075,12 +1147,9 @@ class _HomeScreenState extends State<HomeScreen>
               child: const Icon(Icons.draw_rounded, color: Colors.white, size: 20),
             ),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Signature Maker',
-                style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 17),
-                overflow: TextOverflow.ellipsis,
-              ),
+            const Text(
+              'Signature Maker',
+              style: TextStyle(color: Colors.black87, fontWeight: FontWeight.w800, fontSize: 19),
             ),
           ],
         ),
@@ -1186,15 +1255,6 @@ class _HomeScreenState extends State<HomeScreen>
                                 const SizedBox(width: 12),
                                 const Expanded(
                                   child: Text('Create Custom Signature', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withOpacity(0.2),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(color: Colors.white30),
-                                  ),
-                                  child: const Text('✨ PRO', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                                 ),
                               ],
                             ),
@@ -1400,7 +1460,7 @@ class _HomeScreenState extends State<HomeScreen>
                 else
                   ...recentSigs.take(4).toList().asMap().entries.map(
                         (entry) => _buildAnimatedSignatureTile(context, entry.value, entry.key),
-                      ),
+                  ),
               ],
             ),
           );
@@ -1443,53 +1503,54 @@ class _HomeScreenState extends State<HomeScreen>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: sig.color.withOpacity(0.12), borderRadius: BorderRadius.circular(12)),
-                    child: Icon(
-                      sig.galleryImageName != null ? Icons.image_search_rounded : Icons.gesture_rounded,
-                      color: sig.color,
-                      size: 26,
-                    ),
+            Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  padding: sig.pickedImageBytes != null
+                      ? const EdgeInsets.all(4)
+                      : const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: sig.color.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  child: sig.pickedImageBytes != null
+                      ? ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.memory(
+                      sig.pickedImageBytes!,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                      : Icon(
+                    sig.galleryImageName != null
+                        ? Icons.image_search_rounded
+                        : Icons.gesture_rounded,
+                    color: sig.color,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(sig.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    const SizedBox(height: 3),
+                    Row(
                       children: [
-                        Text(
-                          sig.title,
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                          child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
                         ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(color: sig.color.withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
-                              child: Text(sig.category, style: TextStyle(color: sig.color, fontSize: 11, fontWeight: FontWeight.bold)),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                sig.date,
-                                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
+                        const SizedBox(width: 8),
+                        Text(sig.date, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
                       ],
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
             PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded, color: Colors.grey),
@@ -1514,7 +1575,7 @@ class _HomeScreenState extends State<HomeScreen>
 }
 
 // ==========================================
-// 9. CREATE SIGNATURE SCREEN (WITH UNDO/REDO & GALLERY IMPORT)
+// 9. CREATE SIGNATURE SCREEN (REAL GALLERY PICKER & CANVAS UPLOAD)
 // ==========================================
 class CreateSignatureScreen extends StatefulWidget {
   const CreateSignatureScreen({Key? key}) : super(key: key);
@@ -1526,14 +1587,15 @@ class CreateSignatureScreen extends StatefulWidget {
 class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
   final ValueNotifier<List<DrawnStroke>> _strokesNotifier = ValueNotifier([]);
   final List<DrawnStroke> _redoStrokes = [];
+  final ImagePicker _picker = ImagePicker();
   Color _selectedColor = const Color(0xFF4F46E5);
   double _strokeWidth = 4.0;
   List<Offset> _currentPoints = [];
   final TextEditingController _titleController = TextEditingController(text: 'Official Executive Sign');
   String _selectedCategory = 'Official';
   String? _galleryImageName;
+  Uint8List? _pickedImageBytes;
   bool _showGridGuidelines = true;
-  bool _isDrawing = false;
 
   final List<Color> _palette = const [
     Color(0xFF4F46E5), // Indigo
@@ -1551,6 +1613,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
     _currentPoints = [];
     setState(() {
       _galleryImageName = null;
+      _pickedImageBytes = null;
     });
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Canvas cleared')));
   }
@@ -1573,56 +1636,37 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
     }
   }
 
-  void _pickFromGallery() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Pick Signature Photo from Gallery 🖼️', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            ListTile(
-              leading: const Icon(Icons.image_outlined, color: Color(0xFF4F46E5)),
-              title: const Text('Signature_Scan_Transparent.png'),
-              subtitle: const Text('High-res transparent PNG signature'),
-              onTap: () {
-                setState(() {
-                  _galleryImageName = 'Signature_Scan_Transparent.png';
-                });
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Picked signature image from Gallery! 🖼️')),
-                );
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_camera_back_outlined, color: Colors.purple),
-              title: const Text('Photo_Stamp_Certificate.jpg'),
-              subtitle: const Text('Scanned document stamp photo'),
-              onTap: () {
-                setState(() {
-                  _galleryImageName = 'Photo_Stamp_Certificate.jpg';
-                });
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Picked signature image from Gallery! 🖼️')),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _pickFromGallery() async {
+    try {
+      final XFile? image = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 90,
+      );
+      if (image == null) return;
+
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _galleryImageName = image.name;
+        _pickedImageBytes = bytes;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Uploaded ${image.name} from Gallery! 🖼️')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open gallery: $e')),
+      );
+    }
   }
 
   void _saveSignature() {
-    if (_strokesNotifier.value.isEmpty && _currentPoints.isEmpty && _galleryImageName == null) {
+    if (_strokesNotifier.value.isEmpty && _currentPoints.isEmpty && _pickedImageBytes == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please draw or import a signature from Gallery first!')),
+        const SnackBar(content: Text('Please draw or pick a signature photo from Gallery first!')),
       );
       return;
     }
@@ -1634,6 +1678,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
       _selectedColor,
       _strokesNotifier.value,
       galleryImageName: _galleryImageName,
+      pickedImageBytes: _pickedImageBytes,
     );
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1688,7 +1733,7 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
         ],
       ),
       body: SingleChildScrollView(
-        physics: _isDrawing ? const NeverScrollableScrollPhysics() : const BouncingScrollPhysics(),
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1739,12 +1784,17 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                 ),
                 onPressed: _pickFromGallery,
                 icon: const Icon(Icons.photo_library_outlined),
-                label: Text(_galleryImageName == null ? 'Pick Signature from Gallery 🖼️' : 'Picked: $_galleryImageName (Change)'),
+                label: Text(
+                  _galleryImageName == null
+                      ? 'Pick Signature from Gallery 🖼️'
+                      : 'Picked: $_galleryImageName (Change)',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(height: 16),
 
-            // Canvas Box with Smooth Vector Painting
+            // Canvas Box with Uploaded Gallery Image & Smooth Vector Painting
             Container(
               height: 260,
               decoration: BoxDecoration(
@@ -1766,17 +1816,14 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                         ),
                       ),
                     ),
-                  if (_galleryImageName != null)
-                    Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.image_search_rounded, size: 64, color: _selectedColor),
-                          const SizedBox(height: 8),
-                          Text(_galleryImageName!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                          const SizedBox(height: 4),
-                          const Text('Gallery Signature Image Loaded', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                        ],
+                  if (_pickedImageBytes != null)
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Image.memory(
+                          _pickedImageBytes!,
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   RepaintBoundary(
@@ -1785,7 +1832,6 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                       builder: (context, strokes, _) {
                         return GestureDetector(
                           onPanStart: (details) {
-                            setState(() => _isDrawing = true);
                             _redoStrokes.clear();
                             _currentPoints = [details.localPosition];
                           },
@@ -1804,7 +1850,6 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                             _strokesNotifier.value = updated;
                           },
                           onPanEnd: (details) {
-                            setState(() => _isDrawing = false);
                             final updated = List<DrawnStroke>.from(_strokesNotifier.value);
                             if (updated.isNotEmpty && updated.last.isLive) {
                               final last = updated.removeLast();
@@ -1817,9 +1862,6 @@ class _CreateSignatureScreenState extends State<CreateSignatureScreen> {
                             }
                             _strokesNotifier.value = updated;
                             _currentPoints = [];
-                          },
-                          onPanCancel: () {
-                            setState(() => _isDrawing = false);
                           },
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(20),
@@ -2288,24 +2330,24 @@ class _MySignaturesScreenState extends State<MySignaturesScreen> {
               Expanded(
                 child: list.isEmpty
                     ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.folder_open_rounded, size: 64, color: Colors.grey.shade400),
-                            const SizedBox(height: 12),
-                            Text('No signatures found', style: TextStyle(color: Colors.grey.shade600, fontSize: 16)),
-                          ],
-                        ),
-                      )
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.folder_open_rounded, size: 64, color: Colors.grey.shade400),
+                      const SizedBox(height: 12),
+                      Text('No signatures found', style: TextStyle(color: Colors.grey.shade600, fontSize: 16)),
+                    ],
+                  ),
+                )
                     : ListView.builder(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.all(16),
-                        itemCount: list.length,
-                        itemBuilder: (context, index) {
-                          final sig = list[index];
-                          return _buildSignatureCard(context, sig);
-                        },
-                      ),
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  itemCount: list.length,
+                  itemBuilder: (context, index) {
+                    final sig = list[index];
+                    return _buildSignatureCard(context, sig);
+                  },
+                ),
               ),
             ],
           );
@@ -2333,10 +2375,27 @@ class _MySignaturesScreenState extends State<MySignaturesScreen> {
             Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(color: sig.color.withOpacity(0.12), borderRadius: BorderRadius.circular(14)),
-                  child: Icon(
-                    sig.galleryImageName != null ? Icons.image_search_rounded : Icons.gesture_rounded,
+                  width: 54,
+                  height: 54,
+                  padding: sig.pickedImageBytes != null
+                      ? const EdgeInsets.all(4)
+                      : const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: sig.color.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: sig.pickedImageBytes != null
+                      ? ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.memory(
+                      sig.pickedImageBytes!,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                      : Icon(
+                    sig.galleryImageName != null
+                        ? Icons.image_search_rounded
+                        : Icons.gesture_rounded,
                     color: sig.color,
                     size: 30,
                   ),
@@ -2582,7 +2641,23 @@ class PreviewScreen extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  if (signature.galleryImageName != null) ...[
+                  if (signature.pickedImageBytes != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Image.memory(
+                        signature.pickedImageBytes!,
+                        height: 140,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                    if (signature.galleryImageName != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        signature.galleryImageName!,
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey, fontSize: 12),
+                      ),
+                    ],
+                  ] else if (signature.galleryImageName != null) ...[
                     Icon(Icons.image_search_rounded, size: 72, color: signature.color),
                     const SizedBox(height: 8),
                     Text(signature.galleryImageName!, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
