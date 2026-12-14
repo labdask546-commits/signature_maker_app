@@ -3188,45 +3188,60 @@ class _MySignaturesScreenState extends State<MySignaturesScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  padding: sig.pickedImageBytes != null
-                      ? const EdgeInsets.all(4)
-                      : const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: sig.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: sig.pickedImageBytes != null
-                      ? ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.memory(
-                      sig.pickedImageBytes!,
-                      fit: BoxFit.contain,
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    padding: sig.pickedImageBytes != null
+                        ? const EdgeInsets.all(4)
+                        : const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: sig.color.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  )
-                      : Icon(
-                    sig.galleryImageName != null
-                        ? Icons.image_search_rounded
-                        : Icons.gesture_rounded,
-                    color: sig.color,
-                    size: 30,
+                    child: sig.pickedImageBytes != null
+                        ? ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.memory(
+                        sig.pickedImageBytes!,
+                        fit: BoxFit.contain,
+                      ),
+                    )
+                        : Icon(
+                      sig.galleryImageName != null
+                          ? Icons.image_search_rounded
+                          : Icons.gesture_rounded,
+                      color: sig.color,
+                      size: 30,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(sig.title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                    const SizedBox(height: 4),
-                    Text('${sig.date} • ${sig.category}', style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                  ],
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          sig.title,
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${sig.date} • ${sig.category}',
+                          style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             const Icon(Icons.arrow_forward_ios_rounded, size: 18, color: Colors.grey),
           ],
         ),
