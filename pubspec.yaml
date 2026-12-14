@@ -16,6 +16,7 @@ dependencies:
   share_plus: ^10.0.2
   google_fonts: ^6.1.0
   gal: ^3.0.1
+  shared_preferences: ^2.3.3
 
 dev_dependencies:
   flutter_test:

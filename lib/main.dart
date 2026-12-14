@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -10,8 +11,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await AuthStore.instance.init();
   runApp(const SignatureMakerApp());
 }
 
@@ -34,9 +38,11 @@ class AuthStore extends ChangeNotifier {
   static final AuthStore instance = AuthStore._();
   AuthStore._();
 
+  static const String _storageKey = 'registered_users_v1';
+
   UserAccount? _currentUser;
 
-  final List<UserAccount> _registeredUsers = [
+  final List<UserAccount> _defaultUsers = [
     UserAccount(
       name: 'Siraj Ahmad',
       email: 'sirajahmad546@gmail.com',
@@ -54,24 +60,79 @@ class AuthStore extends ChangeNotifier {
     ),
   ];
 
+  final List<UserAccount> _registeredUsers = [];
+
   UserAccount? get currentUser => _currentUser;
   bool get isLoggedIn => _currentUser != null;
   List<UserAccount> get registeredUsers => List.unmodifiable(_registeredUsers);
+
+  Future<void> init() async {
+    final prefs = await SharedPreferences.getInstance();
+    final rawJson = prefs.getString(_storageKey);
+
+    _registeredUsers
+      ..clear()
+      ..addAll(_defaultUsers);
+
+    if (rawJson != null && rawJson.isNotEmpty) {
+      try {
+        final List<dynamic> decoded = jsonDecode(rawJson) as List<dynamic>;
+        for (final item in decoded) {
+          final map = item as Map<String, dynamic>;
+          final email = (map['email'] as String? ?? '').trim().toLowerCase();
+          final name = (map['name'] as String? ?? '').trim();
+          final password = map['password'] as String? ?? '';
+          if (email.isEmpty || name.isEmpty) continue;
+
+          final existingIndex = _registeredUsers.indexWhere(
+                (u) => u.email.toLowerCase() == email,
+          );
+          final account = UserAccount(name: name, email: email, password: password);
+          if (existingIndex >= 0) {
+            _registeredUsers[existingIndex] = account;
+          } else {
+            _registeredUsers.add(account);
+          }
+        }
+      } catch (_) {
+        // Corrupted local cache fallback to defaults
+      }
+    }
+
+    await _saveToDisk();
+    notifyListeners();
+  }
+
+  Future<void> _saveToDisk() async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = jsonEncode(
+      _registeredUsers
+          .map((u) => {
+        'name': u.name,
+        'email': u.email,
+        'password': u.password,
+      })
+          .toList(),
+    );
+    await prefs.setString(_storageKey, encoded);
+  }
 
   String? register(String name, String email, String password) {
     if (name.trim().isEmpty || email.trim().isEmpty || password.trim().isEmpty) {
       return 'Please fill in all required fields!';
     }
-    if (_registeredUsers.any((u) => u.email.toLowerCase() == email.trim().toLowerCase())) {
+    final normalizedEmail = email.trim().toLowerCase();
+    if (_registeredUsers.any((u) => u.email.toLowerCase() == normalizedEmail)) {
       return 'An account with this email already exists!';
     }
     final newUser = UserAccount(
       name: name.trim(),
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
       password: password,
     );
     _registeredUsers.add(newUser);
     _currentUser = null;
+    _saveToDisk();
     notifyListeners();
     return null;
   }
@@ -80,8 +141,9 @@ class AuthStore extends ChangeNotifier {
     if (email.trim().isEmpty || password.trim().isEmpty) {
       return 'Please enter both email and password!';
     }
+    final normalizedEmail = email.trim().toLowerCase();
     final matches = _registeredUsers.where(
-          (u) => u.email.toLowerCase() == email.trim().toLowerCase() && u.password == password,
+          (u) => u.email.toLowerCase() == normalizedEmail && u.password == password,
     );
 
     if (matches.isEmpty) {
@@ -97,8 +159,9 @@ class AuthStore extends ChangeNotifier {
     if (email.trim().isEmpty || newPassword.trim().isEmpty) {
       return 'Please fill in all fields!';
     }
+    final normalizedEmail = email.trim().toLowerCase();
     final index = _registeredUsers.indexWhere(
-          (u) => u.email.toLowerCase() == email.trim().toLowerCase(),
+          (u) => u.email.toLowerCase() == normalizedEmail,
     );
     if (index == -1) {
       return 'No registered account found with this email!';
@@ -109,6 +172,7 @@ class AuthStore extends ChangeNotifier {
       email: old.email,
       password: newPassword,
     );
+    _saveToDisk();
     notifyListeners();
     return null;
   }
