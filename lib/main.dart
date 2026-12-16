@@ -66,11 +66,15 @@ class AuthStore extends ChangeNotifier {
   bool get isLoggedIn => _currentUser != null;
   bool _isDarkMode = false;
   bool get isDarkMode => _isDarkMode;
+  String? _securityPin;
+  String? get securityPin => _securityPin;
+  bool get hasPinProtection => _securityPin != null && _securityPin!.isNotEmpty;
   List<UserAccount> get registeredUsers => List.unmodifiable(_registeredUsers);
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _isDarkMode = prefs.getBool('is_dark_mode') ?? false;
+    _securityPin = prefs.getString('security_pin');
     final rawJson = prefs.getString(_storageKey);
 
     _registeredUsers
@@ -125,6 +129,24 @@ class AuthStore extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool('is_dark_mode', value);
     notifyListeners();
+  }
+
+  Future<void> setPin(String pin) async {
+    _securityPin = pin;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('security_pin', pin);
+    notifyListeners();
+  }
+
+  Future<void> removePin() async {
+    _securityPin = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('security_pin');
+    notifyListeners();
+  }
+
+  bool verifyPin(String pin) {
+    return _securityPin == null || _securityPin!.isEmpty || _securityPin == pin;
   }
 
   String? register(String name, String email, String password) {
@@ -1356,6 +1378,27 @@ class _HomeScreenState extends State<HomeScreen>
                 );
               },
             ),
+            const SizedBox(height: 8),
+            ListenableBuilder(
+              listenable: AuthStore.instance,
+              builder: (context, _) {
+                final hasPin = AuthStore.instance.hasPinProtection;
+                return SwitchListTile(
+                  secondary: const Icon(Icons.security_rounded, color: Color(0xFF4F46E5)),
+                  title: const Text('Security PIN Lock', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text(hasPin ? 'Signatures protected with 4-digit PIN' : 'Secure signatures with PIN', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                  value: hasPin,
+                  onChanged: (val) {
+                    if (val) {
+                      _showSetPinDialog(context);
+                    } else {
+                      AuthStore.instance.removePin();
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Security PIN removed')));
+                    }
+                  },
+                );
+              },
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -1381,6 +1424,49 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  void _showSetPinDialog(BuildContext context) {
+    final TextEditingController pinController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.lock_rounded, color: Color(0xFF4F46E5)),
+            SizedBox(width: 10),
+            Text('Set 4-Digit PIN'),
+          ],
+        ),
+        content: TextField(
+          controller: pinController,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          obscureText: true,
+          decoration: InputDecoration(
+            hintText: 'Enter 4-digit PIN',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF4F46E5), foregroundColor: Colors.white),
+            onPressed: () {
+              if (pinController.text.length == 4) {
+                AuthStore.instance.setPin(pinController.text);
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Security PIN successfully enabled! 🔒')));
+              } else {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter exactly 4 digits!'), backgroundColor: Colors.redAccent));
+              }
+            },
+            child: const Text('Save PIN'),
+          ),
+        ],
       ),
     );
   }
