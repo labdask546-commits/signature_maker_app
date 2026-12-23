@@ -6,6 +6,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:gal/gal.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -15,6 +18,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+  } catch (e) {
+    debugPrint('Firebase initialization notice: $e');
+  }
   await AuthStore.instance.init();
   runApp(const SignatureMakerApp());
 }
@@ -278,14 +286,14 @@ class SignatureStore extends ChangeNotifier {
 
   List<SavedSignature> get signatures => List.unmodifiable(_signatures);
 
-  void addSignature(
+  Future<void> addSignature(
       String title,
       String category,
       Color color,
       List<DrawnStroke> strokes, {
         String? galleryImageName,
         Uint8List? pickedImageBytes,
-      }) {
+      }) async {
     final newSig = SavedSignature(
       id: DateTime.now().millisecondsSinceEpoch.toString(),
       title: title.isEmpty ? 'Signature #${_signatures.length + 1}' : title,
@@ -298,11 +306,39 @@ class SignatureStore extends ChangeNotifier {
     );
     _signatures.insert(0, newSig);
     notifyListeners();
+
+    // Firebase Cloud Sync & Storage Save
+    try {
+      String? firestoreImageUrl;
+      if (pickedImageBytes != null) {
+        final ref = FirebaseStorage.instance.ref().child('signatures/${newSig.id}.png');
+        await ref.putData(pickedImageBytes);
+        firestoreImageUrl = await ref.getDownloadURL();
+      }
+      await FirebaseFirestore.instance.collection('signatures').doc(newSig.id).set({
+        'id': newSig.id,
+        'title': newSig.title,
+        'category': newSig.category,
+        'color': color.value,
+        'date': newSig.date,
+        'imageUrl': firestoreImageUrl,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('Firebase Sync Info: $e');
+    }
   }
 
-  void deleteSignature(String id) {
+  Future<void> deleteSignature(String id) async {
     _signatures.removeWhere((sig) => sig.id == id);
     notifyListeners();
+
+    try {
+      await FirebaseFirestore.instance.collection('signatures').doc(id).delete();
+      await FirebaseStorage.instance.ref().child('signatures/$id.png').delete();
+    } catch (e) {
+      debugPrint('Firebase Delete Info: $e');
+    }
   }
 }
 
