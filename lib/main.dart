@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -1252,40 +1253,92 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          HomeScreen(onSwitchTab: _onTabTapped),
-          const CreateSignatureScreen(),
-          const MySignaturesScreen(),
-          const SignImageScreen(),
-        ],
-      ),
-      bottomNavigationBar: Container(
-        decoration: const BoxDecoration(
-          boxShadow: [
-            BoxShadow(color: Colors.black12, blurRadius: 15, offset: Offset(0, -3)),
+  Future<void> _showExitDialog() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Row(
+          children: [
+            Icon(Icons.exit_to_app_rounded, color: Color(0xFF4F46E5), size: 28),
+            SizedBox(width: 10),
+            Text('Exit Application?'),
           ],
         ),
-        child: BottomNavigationBar(
-          currentIndex: _currentIndex,
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: const Color(0xFF4F46E5),
-          unselectedItemColor: Colors.grey.shade500,
-          backgroundColor: Colors.white,
-          selectedFontSize: 12,
-          unselectedFontSize: 12,
-          elevation: 0,
-          onTap: _onTabTapped,
-          items: const [
-            BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
-            BottomNavigationBarItem(icon: Icon(Icons.draw_rounded), label: 'Create'),
-            BottomNavigationBarItem(icon: Icon(Icons.folder_special_rounded), label: 'Signatures'),
-            BottomNavigationBarItem(icon: Icon(Icons.verified_user_rounded), label: 'Sign File'),
+        content: const Text(
+          'Are you sure you want to close Signature Maker Pro?',
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('No, Stay'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4F46E5),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Yes, Exit'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == true) {
+      SystemNavigator.pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        if (_currentIndex != 0) {
+          setState(() {
+            _currentIndex = 0;
+          });
+        } else {
+          _showExitDialog();
+        }
+      },
+      child: Scaffold(
+        body: IndexedStack(
+          index: _currentIndex,
+          children: [
+            HomeScreen(onSwitchTab: _onTabTapped),
+            const CreateSignatureScreen(),
+            const MySignaturesScreen(),
+            const SignImageScreen(),
           ],
+        ),
+        bottomNavigationBar: Container(
+          decoration: const BoxDecoration(
+            boxShadow: [
+              BoxShadow(color: Colors.black12, blurRadius: 15, offset: Offset(0, -3)),
+            ],
+          ),
+          child: BottomNavigationBar(
+            currentIndex: _currentIndex,
+            type: BottomNavigationBarType.fixed,
+            selectedItemColor: const Color(0xFF4F46E5),
+            unselectedItemColor: Colors.grey.shade500,
+            backgroundColor: Colors.white,
+            selectedFontSize: 12,
+            unselectedFontSize: 12,
+            elevation: 0,
+            onTap: _onTabTapped,
+            items: const [
+              BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
+              BottomNavigationBarItem(icon: Icon(Icons.draw_rounded), label: 'Create'),
+              BottomNavigationBarItem(icon: Icon(Icons.folder_special_rounded), label: 'Signatures'),
+              BottomNavigationBarItem(icon: Icon(Icons.verified_user_rounded), label: 'Sign File'),
+            ],
+          ),
         ),
       ),
     );
